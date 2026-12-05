@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.filemanager.viewmodel.TrashListView
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashSortConfig
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashViewState
 import com.movtery.zalithlauncher.filemanager.viewmodel.persist
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -146,6 +147,8 @@ class TrashController(
         coroutineScope.launch(Dispatchers.IO) {
             val conflicts = runCatching {
                 logic.trashRestoreConflicts(items)
+            }.onFailure {
+                if (it is CancellationException) throw it
             }.getOrDefault(emptyList())
 
             if (conflicts.isEmpty()) {

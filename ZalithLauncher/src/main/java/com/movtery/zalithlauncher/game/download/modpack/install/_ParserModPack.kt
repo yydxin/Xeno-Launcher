@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,7 +19,7 @@
 package com.movtery.zalithlauncher.game.download.modpack.install
 
 import com.movtery.zalithlauncher.coroutine.Task
-import com.movtery.zalithlauncher.game.download.assets.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.modpack.platform.AbstractPack
 import com.movtery.zalithlauncher.game.download.modpack.platform.curseforge.CurseForgeManifest
 import com.movtery.zalithlauncher.game.download.modpack.platform.curseforge.CurseForgePack
@@ -29,6 +29,7 @@ import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.file.extractFromZip
 import com.movtery.zalithlauncher.utils.file.readText
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -103,6 +104,8 @@ suspend fun <T> withZipFile(
     return withContext(Dispatchers.IO) {
         try {
             JdkZipFile(file).use { loaderJdk(it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.warning(TAG, "JDK ZipFile failed to parse ${file.name}, fallback to Apache ZipFile.", e)
             ApacheZipFile.builder().setFile(file).get().use { loaderApache(it) }

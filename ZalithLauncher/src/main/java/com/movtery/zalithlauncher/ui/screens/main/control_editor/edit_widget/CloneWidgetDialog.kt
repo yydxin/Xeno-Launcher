@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.ui.screens.main.control_editor.edit_widget
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.ui.glass.GlassDialog as Dialog
 import com.movtery.layer_controller.observable.ObservableControlLayer
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.orUnspecified
@@ -62,6 +62,7 @@ import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun SelectLayers(
@@ -75,7 +76,7 @@ fun SelectLayers(
     //当前选择的控制层
     val selectedLayers = remember { mutableStateListOf(initLayer) }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest
     ) {
         BoxWithConstraints(
@@ -168,6 +169,8 @@ private fun ChoseLayersLayout(
                     if (index >= 0) {
                         listState.scrollToItem(index)
                     }
+                }.onFailure {
+                    if (it is CancellationException) throw it
                 }
             }
 
@@ -235,9 +238,7 @@ private fun SelectLayerListItem(
                 }
             }
         )
-        Text(
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-            maxLines = 1,
+        MarqueeText(
             text = layer.name.orUnspecified(),
             style = MaterialTheme.typography.labelLarge
         )

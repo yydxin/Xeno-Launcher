@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,7 +30,8 @@ import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.ui.activities.runJar
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -73,13 +74,19 @@ open class JvmLauncher(
             jvmArgs = argList,
             userHome = jvmLaunchInfo.userHome ?: GamePathManager.getUserPath(),
             userArgs = if (jvmLaunchInfo.useUserJvm) {
-                AllSettings.jvmArgs.getValue()
+                GameSettings.jvmArgs.getValue()
             } else {
                 ""
             },
             screenSize = screenSize,
             useLocalLanguage = false
         )
+    }
+
+    override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
+        val envMap = super.initEnv(screenSize)
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (RendererSettings.zinkPreferSystemDriver.getValue()) "1" else "0"
+        return envMap
     }
 
     override fun chdir(): String {
@@ -95,10 +102,19 @@ open class JvmLauncher(
     ): Pair<Runtime, List<String>> {
         val args = jvmLaunchInfo.jvmArgs.splitPreservingQuotes()
 
-        val runtime = jvmLaunchInfo.jreName?.let { jreName ->
+        val runtime = jvmLaunchInfo.jreName?.takeIf { it.isNotEmpty() }?.let { jreName ->
             RuntimesManager.forceReload(jreName)
         } ?: run {
-            RuntimesManager.forceReload(AllSettings.javaRuntime.getValue())
+            // 自动选择开启时优先使用 Java 8，关闭时优先使用默认环境，无效时互相回退
+            val defaultName = GameSettings.javaRuntime.getValue()
+            val name = if (GameSettings.autoPickJavaRuntime.getValue()) {
+                RuntimesManager.getCompatibleJreName(8)
+                    ?: defaultName.takeIf { RuntimesManager.isRuntimeUsable(it) }
+            } else {
+                defaultName.takeIf { RuntimesManager.isRuntimeUsable(it) }
+                    ?: RuntimesManager.getCompatibleJreName(8)
+            } ?: throw IOException("No available Java runtime environment")
+            RuntimesManager.forceReload(name)
         }
 
         val argList: MutableList<String> = ArrayList(

@@ -62,8 +62,10 @@ import com.movtery.zalithlauncher.ui.components.SimpleTextSlider
 import com.movtery.zalithlauncher.ui.components.SliderValueEditDialog
 import com.movtery.zalithlauncher.game.renderer.mobileglues.MobileGluesDiagnostics
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
@@ -196,15 +198,15 @@ fun MobileGluesSettingsScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { scope ->
+        ) {
             //运行状态 + 当前渲染器提示
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
-                    val isCurrent = MobileGluesRenderer.isCurrent()
+                    val isCurrent = RendererSettings.renderer.state == MobileGluesRenderer.getUniqueIdentifier()
 
                     if (!isCurrent) {
                         SettingsCard(
@@ -367,11 +369,11 @@ fun MobileGluesSettingsScreen(
             }
 
             //后端与兼容性
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     IntOptionSettingsCard(
                         enabled = state.editable,
@@ -426,11 +428,11 @@ fun MobileGluesSettingsScreen(
             }
 
             //扩展开关与缓存
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     SwitchSettingsCard(
                         enabled = state.editable,
@@ -498,11 +500,11 @@ fun MobileGluesSettingsScreen(
             }
 
             //Multidraw 顺序
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     TextInputSettingsCard(
                         enabled = state.editable,
@@ -571,11 +573,11 @@ fun MobileGluesSettingsScreen(
             }
 
             //保存 / 恢复默认 / 查看日志
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(

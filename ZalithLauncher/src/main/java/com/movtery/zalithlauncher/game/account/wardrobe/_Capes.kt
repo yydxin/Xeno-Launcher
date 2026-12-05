@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -67,6 +67,7 @@ fun PlayerProfile.Cape.capeLocalRes(): Int? {
         "Twisted" -> R.string.cape_name_twisted
         "Hero" -> R.string.cape_name_hero
         "Aurora" -> R.string.cape_name_aurora
+        "Snow Golem" -> R.string.cape_name_snow_golem
         else -> null
     }
 

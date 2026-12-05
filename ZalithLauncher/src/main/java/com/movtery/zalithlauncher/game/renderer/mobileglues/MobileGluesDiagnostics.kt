@@ -123,7 +123,7 @@ data class MobileGluesDiagnostics(
         }
 
         private fun inspectInternal(context: Context): MobileGluesDiagnostics {
-            val library = File(PathManager.DIR_NATIVE_LIB, MobileGluesRenderer.LIBRARY_NAME)
+            val library = File(PathManager.DIR_NATIVE_LIB, MobileGluesRenderer.getRendererLibrary())
             val libraryPresent = runCatching { library.isFile }.getOrDefault(false)
             val librarySizeBytes = if (libraryPresent) {
                 runCatching { library.length() }.getOrDefault(0L)

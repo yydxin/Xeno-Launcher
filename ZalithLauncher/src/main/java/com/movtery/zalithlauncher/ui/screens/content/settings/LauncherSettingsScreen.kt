@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -65,7 +64,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.ui.glass.GlassDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -78,7 +76,7 @@ import com.movtery.zalithlauncher.contract.MediaPickerContract
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
@@ -88,12 +86,14 @@ import com.movtery.zalithlauncher.setting.unit.floatRange
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.RadioCard
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.toColorOrNull
@@ -110,10 +110,10 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.ListSettin
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCardColumn
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SwitchSettingsCard
+import com.movtery.zalithlauncher.ui.systemLocaleStringResource
 import com.movtery.zalithlauncher.ui.theme.ColorThemeType
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
-import com.movtery.zalithlauncher.utils.animation.TransitionAnimationType
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
@@ -131,7 +131,6 @@ private sealed interface CustomColorOperation {
     data object Dialog: CustomColorOperation
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LauncherSettingsScreen(
     key: NestedNavKey.Settings,
@@ -151,12 +150,12 @@ fun LauncherSettingsScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { scope ->
-            AnimatedItem(scope) { yOffset ->
+        ) {
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     var customColorOperation by remember { mutableStateOf<CustomColorOperation>(CustomColorOperation.None) }
                     CustomColorOperation(
@@ -167,12 +166,12 @@ fun LauncherSettingsScreen(
                     EnumSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
-                        unit = AllSettings.launcherColorTheme,
+                        unit = LauncherSettings.launcherColorTheme,
                         title = stringResource(R.string.settings_launcher_color_theme_title),
                         summary = stringResource(R.string.settings_launcher_color_theme_summary),
                         entries = ColorThemeType.entries,
                         getRadioEnable = { enum ->
-                            if (enum == ColorThemeType.DYNAMIC) Build.VERSION.SDK_INT >= Build.VERSION_CODES.S else true
+                            enum != ColorThemeType.DYNAMIC || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                         },
                         getRadioText = { enum ->
                             when (enum) {
@@ -196,7 +195,7 @@ fun LauncherSettingsScreen(
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
-                        unit = AllSettings.launcherDarkMode,
+                        unit = LauncherSettings.launcherDarkMode,
                         items = DarkMode.entries,
                         title = stringResource(R.string.settings_launcher_dark_mode_title),
                         getItemText = { stringResource(it.textRes) }
@@ -205,10 +204,13 @@ fun LauncherSettingsScreen(
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
-                        unit = AllSettings.launcherLanguage,
+                        unit = LauncherSettings.launcherLanguage,
                         items = AppLanguage.entries,
-                        title = stringResource(R.string.settings_launcher_language),
-                        getItemText = { stringResource(it.textRes) },
+                        title = systemLocaleStringResource(R.string.settings_launcher_language),
+                        getItemText = {
+                            if (it == AppLanguage.FOLLOW_SYSTEM) systemLocaleStringResource(it.textRes)
+                            else stringResource(it.textRes)
+                        },
                         onValueChange = {
                             applyLanguage(it)
                         }
@@ -217,7 +219,7 @@ fun LauncherSettingsScreen(
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
-                        unit = AllSettings.launcherFestivalEffects,
+                        unit = LauncherSettings.launcherFestivalEffects,
                         title = stringResource(R.string.settings_launcher_festivals_effects_title),
                         summary = stringResource(R.string.settings_launcher_festivals_effects_summary)
                     )
@@ -225,7 +227,7 @@ fun LauncherSettingsScreen(
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Bottom,
-                        unit = AllSettings.launcherFullScreen,
+                        unit = LauncherSettings.launcherFullScreen,
                         title = stringResource(R.string.settings_launcher_full_screen_title),
                         summary = stringResource(R.string.settings_launcher_full_screen_summary)
                     )
@@ -234,11 +236,11 @@ fun LauncherSettingsScreen(
 
             //启动器背景设置板块
             LocalBackgroundViewModel.current?.let { backgroundViewModel ->
-                AnimatedItem(scope) { yOffset ->
+                AnimatedItem { ctx ->
                     SettingsCardColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                            .animated(ctx)
                     ) {
                         SettingsCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -254,10 +256,10 @@ fun LauncherSettingsScreen(
                         IntSliderSettingsCard(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Middle,
-                            unit = AllSettings.launcherBackgroundOpacity,
+                            unit = LauncherSettings.launcherBackgroundOpacity,
                             title = stringResource(R.string.settings_launcher_background_opacity_title),
                             summary = stringResource(R.string.settings_launcher_background_opacity_summary),
-                            valueRange = AllSettings.launcherBackgroundOpacity.floatRange,
+                            valueRange = LauncherSettings.launcherBackgroundOpacity.floatRange,
                             suffix = "%",
                             enabled = backgroundViewModel.isValid,
                             fineTuningControl = true
@@ -266,10 +268,10 @@ fun LauncherSettingsScreen(
                         IntSliderSettingsCard(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Middle,
-                            unit = AllSettings.videoBackgroundVolume,
+                            unit = LauncherSettings.videoBackgroundVolume,
                             title = stringResource(R.string.settings_launcher_background_video_volume_title),
                             summary = stringResource(R.string.settings_launcher_background_video_volume_summary),
-                            valueRange = AllSettings.videoBackgroundVolume.floatRange,
+                            valueRange = LauncherSettings.videoBackgroundVolume.floatRange,
                             suffix = "%",
                             enabled = backgroundViewModel.isValid && backgroundViewModel.isVideo,
                             fineTuningControl = true
@@ -278,15 +280,15 @@ fun LauncherSettingsScreen(
                         IntSliderSettingsCard(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Bottom,
-                            unit = AllSettings.backgroundBlur,
+                            unit = LauncherSettings.backgroundBlur,
                             title = stringResource(R.string.settings_title_blur),
                             summary = stringResource(R.string.settings_launcher_background_blur_summary),
-                            valueRange = AllSettings.backgroundBlur.floatRange,
+                            valueRange = LauncherSettings.backgroundBlur.floatRange,
                             suffix = "Dp",
                             enabled = backgroundViewModel.isValid,
                             fineTuningControl = true,
                             appendContent = {
-                                val unit = AllSettings.backgroundBlurType
+                                val unit = LauncherSettings.backgroundBlurType
                                 val state = unit.state
                                 IconButton(
                                     modifier = Modifier
@@ -323,58 +325,44 @@ fun LauncherSettingsScreen(
             }
 
             //动画设置板块
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
-                    IntSliderSettingsCard(
+                    SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
-                        unit = AllSettings.launcherAnimateSpeed,
-                        title = stringResource(R.string.settings_launcher_animate_speed_title),
-                        summary = stringResource(R.string.settings_launcher_animate_speed_summary),
-                        valueRange = AllSettings.launcherAnimateSpeed.floatRange,
-                        suffix = "x"
+                        unit = LauncherSettings.launcherSwapAnimEnabled,
+                        title = stringResource(R.string.settings_launcher_swap_anim_enabled_title),
+                        summary = stringResource(R.string.settings_launcher_swap_anim_enabled_summary)
                     )
 
                     IntSliderSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Middle,
-                        unit = AllSettings.launcherAnimateExtent,
-                        title = stringResource(R.string.settings_launcher_animate_extent_title),
-                        summary = stringResource(R.string.settings_launcher_animate_extent_summary),
-                        valueRange = AllSettings.launcherAnimateExtent.floatRange,
-                        suffix = "x"
-                    )
-
-                    EnumSettingsCard(
-                        modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Bottom,
-                        unit = AllSettings.launcherSwapAnimateType,
-                        title = stringResource(R.string.settings_launcher_swap_animate_type_title),
-                        summary = stringResource(R.string.settings_launcher_swap_animate_type_summary),
-                        entries = TransitionAnimationType.entries,
-                        getRadioEnable = { true },
-                        getRadioText = { enum ->
-                            stringResource(enum.textRes)
-                        }
+                        unit = LauncherSettings.launcherAnimateSpeedLevel,
+                        title = stringResource(R.string.settings_launcher_animate_speed_title),
+                        summary = stringResource(R.string.settings_launcher_animate_speed_summary),
+                        valueRange = LauncherSettings.launcherAnimateSpeedLevel.floatRange,
+                        valueText = { value -> "×" + (value / 10f) },
+                        enabled = LauncherSettings.launcherSwapAnimEnabled.state,
                     )
                 }
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     //下载源对所有地区开放：官方源始终可用，镜像仅在用户主动选择时使用
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
-                        unit = AllSettings.gameDownloadSource,
+                        unit = LauncherSettings.gameDownloadSource,
                         items = MirrorSourceType.entries,
                         title = stringResource(R.string.settings_launcher_mirror_game_source_title),
                         getItemText = { stringResource(it.textRes) }
@@ -383,19 +371,19 @@ fun LauncherSettingsScreen(
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
-                        unit = AllSettings.assetPlatformSource,
+                        unit = LauncherSettings.addonPlatformSource,
                         items = MirrorSourceType.entries,
-                        title = stringResource(R.string.settings_launcher_mirror_asset_platform_source_title),
+                        title = stringResource(R.string.settings_launcher_mirror_addon_platform_source_title),
                         getItemText = { stringResource(it.textRes) }
                     )
 
                     IntSliderSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
-                        unit = AllSettings.launcherLogRetentionDays,
+                        unit = LauncherSettings.launcherLogRetentionDays,
                         title = stringResource(R.string.settings_launcher_log_retention_days_title),
                         summary = stringResource(R.string.settings_launcher_log_retention_days_summary),
-                        valueRange = AllSettings.launcherLogRetentionDays.floatRange,
+                        valueRange = LauncherSettings.launcherLogRetentionDays.floatRange,
                         suffix = stringResource(R.string.unit_day)
                     )
 
@@ -444,10 +432,10 @@ private fun CustomColorOperation(
         is CustomColorOperation.None -> {}
         is CustomColorOperation.Dialog -> {
             var tempColor by remember {
-                mutableStateOf(Color(AllSettings.launcherCustomColor.getValue()))
+                mutableStateOf(Color(LauncherSettings.launcherCustomColor.getValue()))
             }
             //配色主题临时状态
-            val originalStyle = remember { AllSettings.launcherCustomPaletteStyle.getValue() }
+            val originalStyle = remember { LauncherSettings.launcherCustomPaletteStyle.getValue() }
             var paletteStyle by remember {
                 mutableStateOf(originalStyle)
             }
@@ -460,20 +448,20 @@ private fun CustomColorOperation(
                 paletteStyle = paletteStyle,
                 onPaletteStyleChange = { style ->
                     paletteStyle = style
-                    AllSettings.launcherCustomPaletteStyle.updateState(style)
+                    LauncherSettings.launcherCustomPaletteStyle.updateState(style)
                 },
                 onChangeFinished = {
-                    AllSettings.launcherCustomColor.updateState(currentColor.toArgb())
+                    LauncherSettings.launcherCustomColor.updateState(currentColor.toArgb())
                 },
                 onCancel = {
                     //还原颜色、配色主题
-                    AllSettings.launcherCustomColor.updateState(colorController.getOriginalColor().toArgb())
-                    AllSettings.launcherCustomPaletteStyle.updateState(originalStyle)
+                    LauncherSettings.launcherCustomColor.updateState(colorController.getOriginalColor().toArgb())
+                    LauncherSettings.launcherCustomPaletteStyle.updateState(originalStyle)
                     updateOperation(CustomColorOperation.None)
                 },
                 onConfirm = { selectedColor ->
-                    AllSettings.launcherCustomColor.save(selectedColor.toArgb())
-                    AllSettings.launcherCustomPaletteStyle.save(paletteStyle)
+                    LauncherSettings.launcherCustomColor.save(selectedColor.toArgb())
+                    LauncherSettings.launcherCustomPaletteStyle.save(paletteStyle)
                     updateOperation(CustomColorOperation.None)
                 },
             )
@@ -502,7 +490,7 @@ private fun CustomThemeDialog(
         mutableStateOf(false)
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             dismissOnClickOutside = false,

@@ -13,27 +13,28 @@ package com.movtery.zalithlauncher.ai.tools
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.assets.platform.Platform
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformClasses
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformDependencyType
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformDisplayLabel
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformReleaseType
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformSearchData
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformSearchFilter
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformSortField
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformVersion
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.CurseForgeData
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.CurseForgeFile
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.CurseForgeModLoader
-import com.movtery.zalithlauncher.game.download.assets.platform.getProjectByVersion
-import com.movtery.zalithlauncher.game.download.assets.platform.getVersionById
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredCurseForgeSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredModrinthSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredPlatformSearcher
-import com.movtery.zalithlauncher.game.download.assets.platform.modrinth.models.ModrinthModLoaderCategory
-import com.movtery.zalithlauncher.game.download.assets.platform.modrinth.models.ModrinthVersion
-import com.movtery.zalithlauncher.game.download.assets.platform.modrinth.ModrinthSearcher
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.CurseForgeSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDependencyType
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDisplayLabel
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSearchData
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSearchFilter
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSearchResult
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSortField
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.CurseForgeData
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.CurseForgeFile
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.CurseForgeModLoader
+import com.movtery.zalithlauncher.game.download.addon.platform.getProjectByVersion
+import com.movtery.zalithlauncher.game.download.addon.platform.getVersionById
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredCurseForgeSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredModrinthSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredPlatformSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.ModrinthModLoaderCategory
+import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.ModrinthVersion
+import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.ModrinthSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.CurseForgeSearcher
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import kotlinx.coroutines.CancellationException
@@ -187,34 +188,34 @@ internal object PlatformSupport {
             index = 0,
             limit = limit.coerceIn(1, 20)
         )
-        val result = when (platform) {
+        val result: PlatformSearchResult = when (platform) {
             Platform.MODRINTH -> mirroredPlatformSearcher(
                 searchers = mirroredModrinthSource(),
                 printLog = false
             ) { searcher ->
-                searcher.searchAssets(query, filter, classes)
+                searcher.searchAddons(query, filter, classes)
             }
             Platform.CURSEFORGE -> mirroredPlatformSearcher(
                 searchers = mirroredCurseForgeSource(),
                 printLog = false
             ) { searcher ->
-                searcher.searchAssets(query, filter, classes)
+                searcher.searchAddons(query, filter, classes)
             }
         }
-        return result.getAssetsPage(classes).data
+        return result.getAddonPage(classes).data
             .map { it.first }
             .map { it.toSearchItem(classes) }
     }
 
     private fun PlatformSearchData.toSearchItem(classes: PlatformClasses): SearchItem {
         val slug = when (this) {
-            is com.movtery.zalithlauncher.game.download.assets.platform.modrinth.ModrinthSearchResult.ModrinthProject ->
+            is com.movtery.zalithlauncher.game.download.addon.platform.modrinth.ModrinthSearchResult.ModrinthProject ->
                 this.slug.orEmpty()
             is CurseForgeData -> this.slug
             else -> ""
         }
         val versions = when (this) {
-            is com.movtery.zalithlauncher.game.download.assets.platform.modrinth.ModrinthSearchResult.ModrinthProject ->
+            is com.movtery.zalithlauncher.game.download.addon.platform.modrinth.ModrinthSearchResult.ModrinthProject ->
                 this.versions.toList()
             is CurseForgeData -> this.latestFilesIndexes.map { it.gameVersion }.distinct()
             else -> emptyList()
@@ -274,7 +275,7 @@ internal object PlatformSupport {
             searchers = mirroredModrinthSource(),
             printLog = false
         ) { searcher: ModrinthSearcher ->
-            searcher.getVersionsChunk(projectId, pageSize = limit, offset = 0)
+            searcher.getProjectVersions(projectId).take(limit)
         }
         Platform.CURSEFORGE -> mirroredPlatformSearcher(
             searchers = mirroredCurseForgeSource(),

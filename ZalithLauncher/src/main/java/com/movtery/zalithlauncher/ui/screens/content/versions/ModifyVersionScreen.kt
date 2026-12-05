@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,7 +19,6 @@
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,13 +41,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -71,10 +69,11 @@ import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.models.LaunchFor
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionInfo
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedLazyColumn
 import com.movtery.zalithlauncher.ui.components.TextTransition
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.influencedByBackgroundColor
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -108,8 +107,10 @@ import com.movtery.zalithlauncher.viewmodel.ModifyDiffs
 import com.movtery.zalithlauncher.viewmodel.ModifyOperation
 import com.movtery.zalithlauncher.viewmodel.ModifyPayload
 import com.movtery.zalithlauncher.viewmodel.ModifyVersionViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val TAG = "ModifyVersionScreen"
@@ -161,7 +162,7 @@ fun ModifyVersionScreen(
                     ),
                     eventViewModel = eventViewModel
                 ) { selected ->
-                    selectedGameVersion = selected
+                    selectedGameVersion = selected.version.id
                     onBack(backStack)
                 }
             }
@@ -189,7 +190,7 @@ private fun ModifyVersionContent(
     val installedLoaders = rememberInstalledLoaders(version, versionInfo)
 
     val addonsVM = viewModel(
-        key = version.toString() + "_ModifyVersion_" + targetGameVersion
+        key = version.toString() + "_ModifyVersion_" + targetGameVersion + "_" + installedLoaders
     ) {
         ModifyAddonsViewModel(
             gameVersion = targetGameVersion,
@@ -216,10 +217,10 @@ private fun ModifyVersionContent(
             isVisible = isVisible,
             contentPadding = PaddingValues(all = 12.dp),
             state = scrollState,
-        ) { scope ->
-            animatedItem(scope) { yOffset ->
+        ) {
+            animatedItem { ctx ->
                 MCVersionRow(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     current = originalGameVersion,
                     selected = targetGameVersion,
                     onClick = onSelectGameVersion
@@ -228,9 +229,9 @@ private fun ModifyVersionContent(
 
             // Minecraft 版本变更，给出提示
             if (targetGameVersion != originalGameVersion) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     ModifyTipItem(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         title = stringResource(R.string.versions_modify_mc_changed_title),
                         text = stringResource(R.string.versions_modify_mc_changed_tip)
                     )
@@ -245,18 +246,18 @@ private fun ModifyVersionContent(
                 emptyList()
             }
             if (unrecognizedInstalled.isNotEmpty()) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     ModifyTipItem(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         title = stringResource(R.string.versions_modify_unrecognized_title),
                         text = unrecognizedInstalled.joinToString("、") { "${it.loader.displayName} ${it.version}" }
                     )
                 }
             }
     
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 OptiFineList(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     currentAddon = addonsVM.currentAddon,
                     addonList = addonsVM.addonList,
                     onValueChanged = { addonsVM.updateDiffs() },
@@ -264,9 +265,9 @@ private fun ModifyVersionContent(
                 )
             }
     
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 ForgeList(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     currentAddon = addonsVM.currentAddon,
                     addonList = addonsVM.addonList,
                     onValueChanged = { addonsVM.updateDiffs() },
@@ -275,9 +276,9 @@ private fun ModifyVersionContent(
             }
     
             if (loaderSupports.isNeoForgeSupports) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     NeoForgeList(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         currentAddon = addonsVM.currentAddon,
                         addonList = addonsVM.addonList,
                         onValueChanged = { addonsVM.updateDiffs() },
@@ -287,9 +288,9 @@ private fun ModifyVersionContent(
             }
     
             if (loaderSupports.isFabricSupports) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     FabricList(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         currentAddon = addonsVM.currentAddon,
                         addonList = addonsVM.addonList,
                         onValueChanged = { addonsVM.updateDiffs() },
@@ -299,9 +300,9 @@ private fun ModifyVersionContent(
             }
     
             if (loaderSupports.isLegacyFabricSupports) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     LegacyFabricList(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         currentAddon = addonsVM.currentAddon,
                         addonList = addonsVM.addonList,
                         onValueChanged = { addonsVM.updateDiffs() },
@@ -311,9 +312,9 @@ private fun ModifyVersionContent(
             }
     
             if (loaderSupports.isQuiltSupports) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     QuiltList(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         currentAddon = addonsVM.currentAddon,
                         addonList = addonsVM.addonList,
                         onValueChanged = { addonsVM.updateDiffs() },
@@ -322,11 +323,11 @@ private fun ModifyVersionContent(
                 }
             }
     
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     horizontalArrangement = Arrangement.End
                 ) {
                     Button(
@@ -710,25 +711,30 @@ private class ModifyAddonsViewModel(
 private fun rememberInstalledLoaders(
     version: Version,
     versionInfo: VersionInfo
-): List<VersionInfo.LoaderInfo> = remember(version) {
-    buildList {
-        runCatching {
-            val jsonFile = File(version.getVersionPath(), "${version.getVersionName()}.json")
-            GSON.fromJson(jsonFile.readText(), LaunchFor::class.java)
-        }.onFailure { e ->
-            Logger.warning(TAG, "Failed to parse the launchFor info of the version.", e)
-        }.getOrNull()?.infos?.forEach { info ->
-            if (info.name.equals("Minecraft", ignoreCase = true)) return@forEach
-            ModLoader.entries.find { it.displayName.equals(info.name, ignoreCase = true) }?.let { loader ->
-                add(VersionInfo.LoaderInfo(loader = loader, version = info.version))
-            }
+): List<VersionInfo.LoaderInfo> {
+    val installedLoaders by produceState(emptyList(), version, versionInfo) {
+        value = withContext(Dispatchers.IO) {
+            buildList {
+                runCatching {
+                    val jsonFile = File(version.getVersionPath(), "${version.getVersionName()}.json")
+                    GSON.fromJson(jsonFile.readText(), LaunchFor::class.java)
+                }.onFailure { e ->
+                    Logger.warning(TAG, "Failed to parse the launchFor info of the version.", e)
+                }.getOrNull()?.infos?.forEach { info ->
+                    if (info.name.equals("Minecraft", ignoreCase = true)) return@forEach
+                    ModLoader.entries.find { it.displayName.equals(info.name, ignoreCase = true) }?.let { loader ->
+                        add(VersionInfo.LoaderInfo(loader = loader, version = info.version))
+                    }
+                }
+                versionInfo.loaderInfos.forEach { loaderInfo ->
+                    if (none { it.loader == loaderInfo.loader }) {
+                        add(loaderInfo)
+                    }
+                }
+            }.distinctBy { it.loader }
         }
-        versionInfo.loaderInfos.forEach { loaderInfo ->
-            if (none { it.loader == loaderInfo.loader }) {
-                add(loaderInfo)
-            }
-        }
-    }.distinctBy { it.loader }
+    }
+    return installedLoaders
 }
 
 /**
@@ -744,12 +750,16 @@ private fun MCVersionRow(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
+        onClick = onClick,
         color = cardColor(),
         contentColor = onCardColor()
     ) {
         Row(
             modifier = Modifier
-                .clickable(onClick = onClick)
+                .backgroundGlass(
+                    blur = LauncherSettings.backgroundBlur.state,
+                    color = cardColor()
+                )
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -813,7 +823,7 @@ private fun ModifyTipItem(
     ) {
         Row(
             modifier = Modifier
-                .backgroundGlass(AllSettings.backgroundBlur.state, color)
+                .backgroundGlass(LauncherSettings.backgroundBlur.state, color)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

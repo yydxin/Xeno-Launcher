@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,86 +18,320 @@
 
 package com.movtery.zalithlauncher.game.renderer.renderers
 
-import com.movtery.zalithlauncher.game.renderer.RendererInterface
-import com.movtery.zalithlauncher.game.renderer.Renderers
-import com.movtery.zalithlauncher.game.renderer.mobileglues.MobileGluesConfig
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
+import com.movtery.zalithlauncher.game.renderer.config.ConfigScalar
+import com.movtery.zalithlauncher.game.renderer.config.ConfigTarget
+import com.movtery.zalithlauncher.game.renderer.config.ResolvedRendererConfig
+import com.movtery.zalithlauncher.game.renderer.config.rendererConfigSpec
+import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.logging.Logger
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
-/**
- * 内置的 MobileGlues 渲染器。
- *
- * 预编译的 libmobileglues.so 由构建时放入 jniLibs，本类只负责：
- * - 渲染器元数据（id / 唯一标识 / 名称 / 版本范围）；
- * - 启动游戏时注入的环境变量（官方 FCL 插件 manifest 的 pojavEnv）；
- * - 指向 [MobileGluesConfig.configDir] 的 MG_DIR_PATH。
- *
- * 配置读写与诊断分别见 [MobileGluesConfig] 与
- * com.movtery.zalithlauncher.game.renderer.mobileglues.MobileGluesDiagnostics。
- */
-object MobileGluesRenderer : RendererInterface {
-    /** 渲染器库与 EGL 实现共用同一个 .so */
-    const val LIBRARY_NAME = "libmobileglues.so"
+private const val TAG = "MobileGluesRenderer"
 
-    /**
-     * 固定 UUID，用于持久化所选渲染器；
-     * 一旦发布过就不能再改，否则用户的选择会失效。
-     */
-    private const val UNIQUE_IDENTIFIER = "6af4a530-a7aa-4a81-8b99-c16e9b565bd4"
-
-    override fun getRendererId(): String = "opengles3"
-
-    override fun getUniqueIdentifier(): String = UNIQUE_IDENTIFIER
-
-    override fun getRendererName(): String = "MobileGlues"
-
-    override fun getRendererSummary(): String =
-        "内置 MobileGlues 2.x（GL 转 GLES），预编译 libmobileglues.so；" +
-                "配置入口：设置 → 渲染器 → MobileGlues 右侧齿轮。"
-
-    override fun getMinMCVersion(): String = "1.17"
-
-    override fun getMaxMCVersion(): String? = null
-
-    /**
-     * 官方 FCL 插件 manifest 的 pojavEnv：
-     * `LIBGL_ES=3:POJAV_RENDERER=opengles3:POJAVEXEC_EGL=libmobileglues.so:LIBGL_EGL=libmobileglues.so:MG_COUNT_LAUNCH=1`
-     *
-     * POJAV_RENDERER 由 GameLauncher.setRendererEnv 统一写入，这里不重复；
-     * MG_DIR_PATH 指向应用外部目录，避免申请 MANAGE_EXTERNAL_STORAGE。
-     */
-    override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
-        buildMap {
-            put("LIBGL_ES", "3")
-            put("MG_COUNT_LAUNCH", "1")
-            put("MG_DIR_PATH", MobileGluesConfig.configDir.absolutePath)
-            put("LIBGL_EGL", LIBRARY_NAME)
-            put("POJAVEXEC_EGL", LIBRARY_NAME)
+object MobileGluesRenderer : ConfigurableRenderer {
+    override val configSpec = rendererConfigSpec {
+        fixedEnv(
+            "LIBGL_ES" to "3",
+            "LIBGL_EGL" to "libmobileglues.so"
+        )
+        switch(
+            id = "sfpewLayer",
+            title = R.string.renderer_config_mg_sfpew_title,
+            description = R.string.renderer_config_mg_sfpew_desc,
+            default = true,
+            target = ConfigTarget.SfpewLayer
+        )
+        switch(
+            id = "MG_COUNT_LAUNCH",
+            title = R.string.renderer_config_mg_count_launch_title,
+            description = R.string.renderer_config_mg_count_launch_desc,
+            default = true,
+            target = ConfigTarget.Environment("MG_COUNT_LAUNCH")
+        )
+        choice(
+            id = "enableANGLE",
+            title = R.string.renderer_config_mg_angle_title,
+            description = R.string.renderer_config_mg_angle_desc,
+            default = 0
+        ) {
+            option(0, R.string.renderer_config_mg_angle_disable_when_possible)
+            option(1, R.string.renderer_config_mg_angle_enable_when_possible)
+            option(2, R.string.renderer_config_mg_angle_force_disable)
+            option(3, R.string.renderer_config_mg_angle_force_enable)
+        }
+        choice(
+            id = "enableNoError",
+            title = R.string.renderer_config_mg_noerror_title,
+            description = R.string.renderer_config_mg_noerror_desc,
+            default = 0
+        ) {
+            option(0, R.string.renderer_config_mg_noerror_auto)
+            option(1, R.string.renderer_config_mg_noerror_off)
+            option(2, R.string.renderer_config_mg_noerror_shader)
+            option(3, R.string.renderer_config_mg_noerror_framebuffer)
+        }
+        orderedChoice(
+            id = "multidrawOrder",
+            title = R.string.renderer_config_mg_multidraw_order_title,
+            description = R.string.renderer_config_mg_multidraw_order_desc,
+            default = listOf(
+                "native", "multiindirect", "multibasevertex", "multiarrays",
+                "indirect", "basevertex", "unroll", "compute"
+            )
+        ) {
+            option(
+                "native",
+                R.string.renderer_config_mg_multidraw_native,
+                R.string.renderer_config_mg_multidraw_native_desc
+            )
+            option("multiindirect", "MultiIndirect")
+            option("multibasevertex", "MultiBaseVertex")
+            option("multiarrays", "MultiArrays")
+            option("indirect", "Indirect")
+            option("basevertex", "BaseVertex")
+            option("unroll", R.string.renderer_config_mg_multidraw_unroll)
+            option("compute", R.string.renderer_config_mg_multidraw_compute)
+        }
+        orderedChoice(
+            id = "multidrawOrderArrays",
+            title = "glMultiDrawArrays",
+            description = R.string.renderer_config_mg_multidraw_exception_desc,
+            default = listOf("multiarrays", "multiindirect", "unroll"),
+            defaultEnabled = false,
+            inheritFrom = "multidrawOrder",
+            nativeValue = "multiarrays"
+        ) {
+            option("multiarrays", "MultiArrays")
+            option("multiindirect", "MultiIndirect")
+            option("unroll", R.string.renderer_config_mg_multidraw_unroll)
+        }
+        orderedChoice(
+            id = "multidrawOrderElements",
+            title = "glMultiDrawElements",
+            description = R.string.renderer_config_mg_multidraw_exception_desc,
+            default = listOf("multiarrays", "multiindirect", "multibasevertex", "indirect", "unroll"),
+            defaultEnabled = false,
+            inheritFrom = "multidrawOrder",
+            nativeValue = "multiarrays"
+        ) {
+            option("multiarrays", "MultiArrays")
+            option("multiindirect", "MultiIndirect")
+            option("multibasevertex", "MultiBaseVertex")
+            option("indirect", "Indirect")
+            option("unroll", R.string.renderer_config_mg_multidraw_unroll)
+        }
+        orderedChoice(
+            id = "multidrawOrderElementsBaseVertex",
+            title = "glMultiDrawElementsBaseVertex",
+            description = R.string.renderer_config_mg_multidraw_exception_desc,
+            default = listOf(
+                "multibasevertex", "multiindirect", "indirect", "basevertex", "unroll", "compute"
+            ),
+            defaultEnabled = false,
+            inheritFrom = "multidrawOrder",
+            nativeValue = "multibasevertex"
+        ) {
+            option("multibasevertex", "MultiBaseVertex")
+            option("multiindirect", "MultiIndirect")
+            option("indirect", "Indirect")
+            option("basevertex", "BaseVertex")
+            option("unroll", R.string.renderer_config_mg_multidraw_unroll)
+            option("compute", R.string.renderer_config_mg_multidraw_compute)
+        }
+        orderedChoice(
+            id = "multidrawOrderArraysIndirect",
+            title = "glMultiDrawArraysIndirect",
+            description = R.string.renderer_config_mg_multidraw_exception_desc,
+            default = listOf("multiindirect", "indirect"),
+            defaultEnabled = false,
+            inheritFrom = "multidrawOrder",
+            nativeValue = "multiindirect"
+        ) {
+            option("multiindirect", "MultiIndirect")
+            option("indirect", "Indirect")
+        }
+        orderedChoice(
+            id = "multidrawOrderElementsIndirect",
+            title = "glMultiDrawElementsIndirect",
+            description = R.string.renderer_config_mg_multidraw_exception_desc,
+            default = listOf("multiindirect", "indirect"),
+            defaultEnabled = false,
+            inheritFrom = "multidrawOrder",
+            nativeValue = "multiindirect"
+        ) {
+            option("multiindirect", "MultiIndirect")
+            option("indirect", "Indirect")
+        }
+        switch(
+            id = "angleDepthClearFixMode",
+            title = R.string.renderer_config_mg_depthfix_title,
+            description = R.string.renderer_config_mg_depthfix_desc,
+            default = false,
+            target = ConfigTarget.JsonField("angleDepthClearFixMode")
+        )
+        choice(
+            id = "customGLVersion",
+            title = R.string.renderer_config_mg_glversion_title,
+            description = R.string.renderer_config_mg_glversion_desc,
+            default = 0
+        ) {
+            option(0, R.string.renderer_config_mg_glversion_automatic)
+            option(46, "OpenGL 4.6")
+            option(45, "OpenGL 4.5")
+            option(44, "OpenGL 4.4")
+            option(43, "OpenGL 4.3")
+            option(42, "OpenGL 4.2")
+            option(41, "OpenGL 4.1")
+            option(40, "OpenGL 4.0")
+            option(33, "OpenGL 3.3")
+            option(32, "OpenGL 3.2")
+        }
+        number(
+            id = "maxGlslCacheSize",
+            title = R.string.renderer_config_mg_glslcache_title,
+            description = R.string.renderer_config_mg_glslcache_desc,
+            defaultValue = ConfigScalar.IntValue(32),
+            emptyValue = ConfigScalar.IntValue(-1),
+            target = ConfigTarget.JsonField("maxGlslCacheSize")
+        )
+        switch(
+            id = "enableExtTimerQuery",
+            title = R.string.renderer_config_mg_ext_timer_title,
+            description = R.string.renderer_config_mg_ext_timer_desc,
+            default = true,
+            target = ConfigTarget.JsonField("enableExtTimerQuery")
+        )
+        switch(
+            id = "enableExtComputeShader",
+            title = R.string.renderer_config_mg_ext_compute_title,
+            description = R.string.renderer_config_mg_ext_compute_desc,
+            default = false,
+            target = ConfigTarget.JsonField("enableExtComputeShader")
+        )
+        switch(
+            id = "enableExtDirectStateAccess",
+            title = R.string.renderer_config_mg_ext_dsa_title,
+            description = R.string.renderer_config_mg_ext_dsa_desc,
+            default = false,
+            target = ConfigTarget.JsonField("enableExtDirectStateAccess")
+        )
+        choice(
+            id = "fsr1Setting",
+            title = R.string.renderer_config_mg_fsr1_title,
+            description = R.string.renderer_config_mg_fsr1_desc,
+            default = 0
+        ) {
+            option(0, R.string.generic_disable)
+            option(1, R.string.renderer_config_mg_fsr1_ultra_quality)
+            option(2, R.string.renderer_config_mg_fsr1_quality)
+            option(3, R.string.renderer_config_mg_fsr1_balanced)
+            option(4, R.string.renderer_config_mg_fsr1_performance)
         }
     }
 
-    /**
-     * 内置渲染器不使用插件的“预加载库”列表：
-     * GameLauncher.dlopenEngine() 只会对 RendererPluginManager.selectedRendererPlugin
-     * 读取该列表，内置渲染器统一通过 getRendererLibrary() 单独 dlopen。
-     */
+    override val legacyConfigKeys: List<String> = listOf("builtin:mobileglues")
+
+    override fun getRendererId(): String = "opengles3_mobileglues"
+
+    override fun getUniqueIdentifier(): String = "acaf8100-bbaf-4d68-b30d-38bf42fcd640"
+
+    override fun supportsSfpewByDefault(): Boolean = true
+
+    override fun getRendererName(): String = "MobileGlues"
+
+    override fun getRendererSummary(): String = "OpenGL 4.0"
+
+    override fun getMinMCVersion(config: ResolvedRendererConfig?): String? =
+        // 关闭 SFPEW 兼容层后，1.17 之前的版本无法获得 FPE 支持
+        if (config?.sfpewLayerEnabled == false) "1.17" else null
+
+    override fun getConfiguredEnv(config: ResolvedRendererConfig): Map<String, String> {
+        val mgDir = File(PathManager.DIR_FILES_PRIVATE, "mobileglues")
+        writeMobileGluesConfig(mgDir, config.jsonFields)
+        return config.environment + ("MG_DIR_PATH" to mgDir.absolutePath)
+    }
+
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }
 
-    override fun getRendererLibrary(): String = LIBRARY_NAME
+    override fun getRendererLibrary(): String = "libmobileglues.so"
 
-    override fun getRendererEGL(): String = LIBRARY_NAME
+    override fun getRendererEGL(): String = "libmobileglues.so"
 
-    /**
-     * 当前是否选中了 MobileGlues。
-     * 先看全局设置，再看 Renderers 已解析的当前渲染器（版本独立配置会在启动时写入这里）；
-     * Renderers 未初始化时不会抛异常。
-     */
-    fun isCurrent(): Boolean {
-        if (AllSettings.renderer.state == UNIQUE_IDENTIFIER) return true
-        return try {
-            Renderers.isCurrentRendererValid() &&
-                    Renderers.getCurrentRenderer().getUniqueIdentifier() == UNIQUE_IDENTIFIER
-        } catch (_: IllegalStateException) {
-            false
+    private fun writeMobileGluesConfig(mgDir: File, fields: Map<String, ConfigScalar>) {
+        val managedKeysFile = File(mgDir, "launcher-keys")
+        val previousKeys = if (managedKeysFile.isFile) {
+            runCatching { managedKeysFile.readLines().filterTo(mutableSetOf()) { it.isNotBlank() } }
+                .getOrElse {
+                    Logger.warning(TAG, "Failed to read the launcher-managed MobileGlues keys.", it)
+                    emptySet()
+                }
+        } else emptySet()
+        val currentKeys = fields.keys
+        if (currentKeys.isEmpty() && previousKeys.isEmpty()) return
+
+        val configFile = File(mgDir, "config.json")
+        val oldConfig = if (configFile.isFile) {
+            runCatching { configFile.readText() }.getOrNull()
+        } else null
+        val json = runCatching { oldConfig?.let(::JSONObject) ?: JSONObject() }.getOrElse { JSONObject() }
+
+        runCatching {
+            previousKeys.filter { it !in currentKeys }.forEach(json::remove)
+            fields.forEach { (key, value) ->
+                when (value) {
+                    is ConfigScalar.StringValue -> json.put(key, value.value)
+                    is ConfigScalar.BooleanValue -> json.put(key, value.value)
+                    is ConfigScalar.IntValue -> json.put(key, value.value)
+                    is ConfigScalar.DoubleValue -> json.put(key, value.value)
+                }
+            }
+        }.onFailure {
+            Logger.warning(TAG, "Failed to merge the MobileGlues configuration.", it)
+            return
         }
+
+        val newConfig = json.toString()
+        if (newConfig != oldConfig && !writeFileAtomically(configFile, newConfig)) return
+        if (currentKeys != previousKeys) {
+            if (currentKeys.isEmpty()) {
+                if (managedKeysFile.exists() && !managedKeysFile.delete()) {
+                    Logger.warning(TAG, "Failed to clear the launcher-managed MobileGlues keys.")
+                }
+            } else {
+                writeFileAtomically(managedKeysFile, currentKeys.sorted().joinToString("\n"))
+            }
+        }
+    }
+
+    private fun writeFileAtomically(file: File, content: String): Boolean {
+        val tmpFile = File(file.absoluteFile.parentFile, "${file.name}.tmp")
+        return runCatching {
+            val parent = requireNotNull(file.absoluteFile.parentFile)
+            if (!parent.isDirectory) parent.mkdirs()
+            FileOutputStream(tmpFile).use { stream ->
+                stream.write(content.toByteArray())
+                stream.fd.sync()
+            }
+            runCatching {
+                Files.move(
+                    tmpFile.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            }.getOrElse {
+                Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            true
+        }.onFailure {
+            tmpFile.delete()
+            Logger.warning(TAG, "Failed to write ${file.name}.", it)
+        }.getOrDefault(false)
     }
 }

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,12 +20,10 @@ package com.movtery.zalithlauncher.ui.screens.content.versions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ButtonDefaults
@@ -34,7 +32,6 @@ import com.movtery.zalithlauncher.ui.glass.GlassOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
@@ -61,6 +57,8 @@ import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.SimpleTaskDialog
+import com.movtery.zalithlauncher.ui.components.animated
+import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -73,6 +71,7 @@ import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardMan
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.VersionModpackUpdateCard
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionOverviewItem
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.image.isImageFile
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -108,9 +107,6 @@ fun VersionOverViewScreen(
         Triple(NormalNavKey.Versions.OverView, versionsScreenKey, false)
     ) { isVisible ->
         var versionSummary by remember { mutableStateOf(version.getVersionSummary()) }
-        var refreshVersionIcon by remember { mutableIntStateOf(0) }
-
-        var iconFileExists by remember { mutableStateOf(version.getVersionIconFile().exists()) }
 
         var versionsOperation by remember { mutableStateOf<VersionsOperation>(VersionsOperation.None) }
         VersionsOperation(
@@ -120,8 +116,7 @@ fun VersionOverViewScreen(
             resetIcon = {
                 val iconFile = version.getVersionIconFile()
                 FileUtils.deleteQuietly(iconFile)
-                refreshVersionIcon++
-                iconFileExists = iconFile.exists()
+                LocalFileRevisions.notifyChanged(iconFile)
             },
             setVersionSummary = { value ->
                 version.getVersionConfig().apply {
@@ -138,27 +133,23 @@ fun VersionOverViewScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { scope ->
-            AnimatedItem(scope) { yOffset ->
+        ) {
+            AnimatedItem { ctx ->
                 VersionInfoLayout(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     version = version,
                     versionSummary = versionSummary,
-                    iconFileExists = iconFileExists,
                     submitError = submitError,
-                    refreshKey = refreshVersionIcon,
                     onIconPicked = {
-                        iconFileExists = version.getVersionIconFile().exists()
                         versionsOperation = VersionsOperation.None
-                        refreshVersionIcon++
                     },
                     resetIcon = { versionsOperation = VersionsOperation.ResetIconAlert }
                 )
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 VersionManagementLayout(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     version = version,
                     onShareLog = { logFile ->
                         eventViewModel.sendEvent(
@@ -172,16 +163,16 @@ fun VersionOverViewScreen(
                 )
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 VersionModpackUpdateCard(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     version = version
                 )
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 VersionQuickActions(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     accessFolder = { path ->
                         val folder = if (path.isEmpty()) {
                             version.getGameDir()
@@ -217,17 +208,16 @@ private fun VersionInfoLayout(
     modifier: Modifier = Modifier,
     version: Version,
     versionSummary: String,
-    iconFileExists: Boolean,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
-    refreshKey: Any? = null,
     onIconPicked: () -> Unit = {},
     resetIcon: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val errorImportImageText = stringResource(R.string.error_import_image)
-    val iconFile = remember {
+    val iconFile = remember(version) {
         version.getVersionIconFile()
     }
+    val iconModel = rememberLocalImageModel(iconFile)
 
     VersionChunkBackground(
         modifier = modifier,
@@ -245,8 +235,7 @@ private fun VersionInfoLayout(
                     .padding(start = 4.dp)
                     .weight(1f),
                 version = version,
-                versionSummary = versionSummary,
-                refreshKey = refreshKey
+                versionSummary = versionSummary
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -292,6 +281,7 @@ private fun VersionInfoLayout(
                                     onError = { e ->
                                         Logger.error(TAG, "Failed to import icon!", e)
                                         FileUtils.deleteQuietly(iconFile)
+                                        LocalFileRevisions.notifyChanged(iconFile)
                                         submitError(
                                             ErrorViewModel.ThrowableMessage(
                                                 title = androidText(errorImportImageText),
@@ -307,7 +297,7 @@ private fun VersionInfoLayout(
                     painter = painterResource(R.drawable.ic_image_outlined),
                     text = stringResource(R.string.versions_overview_custom_version_icon)
                 )
-                if (iconFileExists) {
+                if (iconModel != null) {
                     IconTextButton(
                         onClick = resetIcon,
                         painter = painterResource(R.drawable.ic_restart_alt),
@@ -320,7 +310,6 @@ private fun VersionInfoLayout(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VersionManagementLayout(
     modifier: Modifier = Modifier,
@@ -406,7 +395,6 @@ private fun VersionManagementLayout(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VersionQuickActions(
     modifier: Modifier = Modifier,

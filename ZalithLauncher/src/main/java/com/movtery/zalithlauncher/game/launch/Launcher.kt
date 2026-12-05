@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,6 +30,7 @@ import com.movtery.zalithlauncher.bridge.LoggerBridge
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
+import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.context.GlobalContext
 import com.movtery.zalithlauncher.game.multirt.Runtime
@@ -40,14 +41,14 @@ import com.movtery.zalithlauncher.game.plugin.natives.NativePluginManager
 import com.movtery.zalithlauncher.game.plugin.renderer.RendererPluginManager
 import com.movtery.zalithlauncher.path.LibPath
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.unit.getOrMin
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.device.Architecture.ARCH_X86
 import com.movtery.zalithlauncher.utils.device.Architecture.is64BitsDevice
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.getSystemDnsServerAddresses
-import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.utils.string.splitPreservingQuotes
 import com.oracle.dalvik.VMLauncher
 import kotlinx.coroutines.Dispatchers
@@ -92,30 +93,23 @@ abstract class Launcher(
 
     private suspend fun verifyLwjglNatives(context: Context) {
         val versionDir = lwjglVersionDir(lwjglVersion)
-        val coreLib = File(lwjglNativesDir, "liblwjgl.so")
-
-        if (coreLib.isFile) {
-            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir natives check passed: path=$lwjglNativesDir (liblwjgl.so found)")
-            return
-        }
-
-        LoggerBridge.appendInfo("LWJGL: LWJGL natives check failed: liblwjgl.so not found in $lwjglNativesDir, re-unpacking the LWJGL component now")
+        val component = Components.entries.firstOrNull {
+            it.component == "lwjgl/$versionDir"
+        } ?: error("Unrecognized LWJGL component: lwjgl/$versionDir")
+        val task = UnpackComponentsTask(context, component)
 
         withContext(Dispatchers.IO) {
-            runCatching {
-                val component = Components.entries.firstOrNull {
-                    it.component == "lwjgl/$versionDir"
-                } ?: error("Unrecognized LWJGL component: lwjgl/$versionDir")
-                UnpackComponentsTask(context, component).run()
-            }.onFailure { e ->
-                LoggerBridge.appendInfo("LWJGL: Failed to re-unpack the LWJGL component: ${e.getMessageOrToString()}")
+            if (task.checkState() == InstallableItem.State.FINISHED) {
+                LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir passed SHA-1 verification")
+                return@withContext
             }
-        }
 
-        if (coreLib.isFile) {
-            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir natives check passed after re-unpack: path=$lwjglNativesDir (liblwjgl.so found)")
-        } else {
-            LoggerBridge.appendInfo("LWJGL: LWJGL natives are still missing after re-unpack: liblwjgl.so not found in $lwjglNativesDir, the game may fail to launch")
+            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir failed verification, re-unpacking the component now")
+            task.run()
+            check(task.checkState() == InstallableItem.State.FINISHED) {
+                "LWJGL component failed SHA-1 verification after re-unpack: $versionDir"
+            }
+            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir passed SHA-1 verification after re-unpack")
         }
     }
 
@@ -330,7 +324,7 @@ abstract class Launcher(
      */
     protected open fun progressFinalUserArgs(
         args: MutableList<String>,
-        ramAllocation: Int = AllSettings.ramAllocation.getOrMin()
+        ramAllocation: Int = GameSettings.ramAllocation.getOrMin()
     ) {
         args.purgeArg("-Xms")
         args.purgeArg("-Xmx")
@@ -428,6 +422,7 @@ abstract class Launcher(
         val path = listOfNotNull(
             // per-version LWJGL natives 优先，避免 APK 内旧版 native 抢占
             lwjglNativesDir,
+            FFmpegPluginManager.takeIf { it.isAvailable }?.libraryPath,
             "/system/$libDirName",
             "/vendor/$libDirName",
             "/vendor/$libDirName/hw",
@@ -491,7 +486,11 @@ abstract class Launcher(
         screenSize: IntSize,
         envMap: () -> MutableMap<String, String>
     ) {
-        val path = listOfNotNull("$runtimeHome/bin", Os.getenv("PATH"))
+        val path = listOfNotNull(
+            FFmpegPluginManager.binPath,
+            "$runtimeHome/bin",
+            Os.getenv("PATH")
+        )
 
         envMap().let { map ->
             map["POJAV_NATIVEDIR"] = PathManager.DIR_NATIVE_LIB
@@ -507,9 +506,8 @@ abstract class Launcher(
             map["DALVIK_APPLICATION"] = ZLBridge.jObjectToString(GlobalContext.applicationContext)
             map["ALSOFT_DRIVERS"] = "opensl"
 
-            if (AllSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
-            if (AllSettings.zinkPreferSystemDriver.getValue()) map["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = "1"
-            if (AllSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
+            if (RendererSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
+            if (RendererSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
 
             if (FFmpegPluginManager.isAvailable) map["POJAV_FFMPEG_PATH"] = FFmpegPluginManager.executablePath!!
         }

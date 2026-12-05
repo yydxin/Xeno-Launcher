@@ -18,11 +18,11 @@
 
 package com.movtery.zalithlauncher.game.download.modpack.update
 
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformReleaseType
-import com.movtery.zalithlauncher.game.download.assets.platform.getModrinthVersBySha1
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredModrinthSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredPlatformSearcher
-import com.movtery.zalithlauncher.game.download.assets.platform.modrinth.models.ModrinthVersion
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
+import com.movtery.zalithlauncher.game.download.addon.platform.getModrinthVersBySha1
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredModrinthSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredPlatformSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.ModrinthVersion
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.mod.computeModFingerprints
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -246,7 +246,7 @@ internal object ModUpdateProbe {
             searchers = mirroredModrinthSource(),
             printLog = false
         ) { searcher ->
-            searcher.getVersionsChunk(projectId)
+            searcher.getProjectVersions(projectId)
         }
         return versions.filter { version ->
             version.gameVersions.contains(gameVersion) &&

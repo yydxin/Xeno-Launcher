@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -49,7 +49,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import com.movtery.zalithlauncher.ui.glass.GlassSnackbarHost as SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -104,6 +103,7 @@ import com.movtery.zalithlauncher.filemanager.viewmodel.FileManagerUiState
 import com.movtery.zalithlauncher.filemanager.viewmodel.FileManagerViewModel
 import com.movtery.zalithlauncher.filemanager.viewmodel.SearchUiState
 import com.movtery.zalithlauncher.filemanager.viewmodel.applyVisibility
+import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.utils.formatDate
@@ -134,7 +134,6 @@ private sealed interface FmOperation {
  * @param onExit 退出文件管理器回调
  * @param onToggleOrientation 横竖屏切换回调
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FmMainPage(
     vm: FileManagerViewModel,
@@ -290,10 +289,13 @@ private fun MainContent(
         rawList
     }
 
-    Box(
+    PullToRefreshLayout(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = contentAlpha.value }
+            .graphicsLayer { alpha = contentAlpha.value },
+        isRefreshing = false,
+        enabled = !uiState.refreshing,
+        onRefresh = vm::refresh,
     ) {
         AnimatedContent(
             targetState = contentState,

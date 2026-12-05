@@ -21,8 +21,8 @@ package com.movtery.zalithlauncher.game.download.modpack.update
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.MCIM_CURSEFORGE_API
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.curseForgeCDNUrl
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.MCIM_CURSEFORGE_API
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.curseForgeCDNUrl
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackMeta
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackPaths
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackPlatform

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -48,12 +48,13 @@ import com.movtery.zalithlauncher.game.download.modpack.install.UnsupportedPackR
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.content.download.ModpackVersionNameDialog
-import com.movtery.zalithlauncher.ui.screens.content.download.assets.elements.PackIdentifier
+import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.PackIdentifier
 import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.utils.logging.Logger
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -235,7 +236,7 @@ fun ModpackImportOperation(
             }
         }
         is ModpackImportOperation.NotSupport -> {
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = {},
                 title = {
                     Text(text = stringResource(R.string.import_modpack_not_supported_title))
@@ -303,7 +304,7 @@ fun ModpackImportOperation(
             val dismiss = {
                 changeOperation(ModpackImportOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.import_modpack_failed_title))

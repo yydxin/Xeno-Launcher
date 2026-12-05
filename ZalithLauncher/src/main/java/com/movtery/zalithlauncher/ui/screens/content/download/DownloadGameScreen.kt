@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -53,6 +53,7 @@ import com.movtery.zalithlauncher.game.download.jvm_server.isProcessStartRefused
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
+import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.NotificationCheck
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
@@ -96,7 +97,7 @@ private sealed interface GameInstallOperation {
     data object Success : GameInstallOperation
 }
 
-private class GameDownloadViewModel(): ViewModel() {
+private class GameDownloadViewModel: ViewModel() {
     /**
      * 用于刷新游戏下载页面版本名称的检查
      */
@@ -235,9 +236,12 @@ fun DownloadGameScreen(
                             downloadGameScreenKey = downloadGameScreenKey
                         ),
                         eventViewModel = eventViewModel,
-                    ) { versionString ->
+                    ) { version ->
                         backStack.navigateTo(
-                            NormalNavKey.DownloadGame.Addons(versionString)
+                            NormalNavKey.DownloadGame.Addons(
+                                gameVersion = version.version.id,
+                                type = version.type,
+                            )
                         )
                     }
                 }
@@ -361,7 +365,7 @@ private fun GameInstallOperation(
             val dismiss = {
                 updateOperation(GameInstallOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.download_install_error_title))

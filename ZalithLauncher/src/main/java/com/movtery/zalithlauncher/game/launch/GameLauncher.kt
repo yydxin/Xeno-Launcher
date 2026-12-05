@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,38 +30,49 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
+import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
+import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
 import com.movtery.zalithlauncher.context.readAssetFile
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.offline.OfflineYggdrasilServer
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.game.parseLibraryComponents
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.plugin.renderer.RendererPluginManager
 import com.movtery.zalithlauncher.game.plugin.renderer_v2.RendererV2Data
-import com.movtery.zalithlauncher.game.plugin.renderer_v2.data.VersionEnvStorage
 import com.movtery.zalithlauncher.ai.log.LaunchRecordStore
+import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
+import com.movtery.zalithlauncher.game.renderer.RendererLaunchConfig
 import com.movtery.zalithlauncher.game.renderer.Renderers
+import com.movtery.zalithlauncher.game.renderer.getSfpewLibraryPath
+import com.movtery.zalithlauncher.game.renderer.isSfpewEnabledFor
+import com.movtery.zalithlauncher.game.renderer.prepareRendererLaunchConfig
 import com.movtery.zalithlauncher.game.renderer.mobileglues.MobileGluesConfig
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.GL4ESRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
 import com.movtery.zalithlauncher.game.support.touch_controller.ControllerProxy
+import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionInfoParser
+import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.path.LibPath
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.file.child
 import com.movtery.zalithlauncher.utils.file.ensureDirectorySilently
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEqualTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.lwjgl.glfw.CallbackBridge
 import java.io.File
@@ -86,6 +97,7 @@ class GameLauncher(
 ) : Launcher(onExit, openPath) {
     private lateinit var gameManifest: GameManifest
     private var jnaDir: File? = null
+    private var configuredRenderer: RendererLaunchConfig? = null
     private val offlineServer = OfflineYggdrasilServer(0)
 
     private val version = config.version
@@ -96,6 +108,22 @@ class GameLauncher(
         )
     } else {
         config.account
+    }
+
+    /**
+     * 初始化渲染器设置、自定义配置
+     */
+    suspend fun initRendererConfig() {
+        if (!Renderers.isCurrentRendererValid()) {
+            val renderer = Renderers.setCurrentRenderer(version.getRenderer())
+            version.setRendererInfo(renderer.getRendererName(), renderer is Plugin)
+        }
+
+        configuredRenderer = withContext(Dispatchers.IO) {
+            (Renderers.getCurrentRenderer() as? ConfigurableRenderer)?.let { renderer ->
+                prepareRendererLaunchConfig(renderer, version)
+            }
+        }
     }
 
     override fun exit() {
@@ -127,17 +155,23 @@ class GameLauncher(
             .build()
 
         //jna
-        jnaDir = gameManifest.libraries?.find { library ->
-            library.name.startsWith("net.java.dev.jna:jna:")
-        }?.let { library ->
-            parseLibraryComponents(library.name).version
-        }?.let { jnaVersion ->
-            File(LibPath.JNA, jnaVersion)
-        }?.takeIf { it.exists() }
+        jnaDir = findJnaLibraryVersion(gameManifest)?.let { jnaVersion ->
+            val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
+            val nativeVersion = resolveJnaNativeVersion(jnaVersion)
+            val downloadRoot = File(LibPath.JNA_DOWNLOADS, abi)
+            val dir = findJnaNativeDir(LibPath.JNA, jnaVersion)
+                ?: findJnaNativeDir(downloadRoot, jnaVersion)
+            if (dir != null) {
+                Logger.info(TAG, "JNA native resolved: $jnaVersion -> ${dir.name} (${dir.absolutePath})")
+            } else {
+                Logger.warning(TAG, "JNA native unavailable: $jnaVersion -> $nativeVersion ($abi), using launcher default")
+            }
+            dir
+        }
 
         CallbackBridge.nativeSetUseInputStackQueue(gameManifest.arguments != null)
 
-        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: AllSettings.jvmArgs.getValue()
+        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val javaRuntime = getRuntime()
 
         printLauncherInfo(
@@ -183,6 +217,7 @@ class GameLauncher(
         val envMap = super.initEnv(screenSize)
 
         envMap["DRIVER_PATH"] = DriverPluginManager.getDriver(version.getDriver()).path
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->
@@ -191,7 +226,7 @@ class GameLauncher(
             }
         }
         if (Renderers.isCurrentRendererValid()) {
-            setRendererEnv(envMap, version)
+            setRendererEnv(envMap, version, configuredRenderer)
         }
         envMap["ZALITH_VERSION_CODE"] = BuildConfig.VERSION_CODE.toString()
 
@@ -226,7 +261,7 @@ class GameLauncher(
     override fun progressFinalUserArgs(args: MutableList<String>, ramAllocation: Int) {
         super.progressFinalUserArgs(args, version.getRamAllocation(activity))
         if (Renderers.isCurrentRendererValid()) {
-            args.add("-Dorg.lwjgl.opengl.libname=${getRendererLibrary()}")
+            args.add("-Dorg.lwjgl.opengl.libname=${getGameRendererLibrary(version, configuredRenderer)}")
         }
     }
 
@@ -236,15 +271,24 @@ class GameLauncher(
         javaRuntime: String,
         customArgs: String
     ): Int {
+        if (!RuntimesManager.isRuntimeExists(javaRuntime)) {
+            throw RuntimeException("Selected runtime is broken!")
+        }
         val runtime = RuntimesManager.forceReload(javaRuntime)
 
         val gameDirPath = version.getGameDir()
 
         disableSplash(gameDirPath)
 
-        if (version.getVersionInfo()?.hasLoader(ModLoader.NEOFORGE) == true) {
-            // 关闭NeoForge 12早期加载屏动画
-            disableFmlEarlyWindow(gameDirPath)
+        version.getVersionInfo()?.let { versionInfo ->
+            if (
+                versionInfo.hasLoader(ModLoader.NEOFORGE) &&
+                !versionInfo.minecraftVersion.isLowerVer("26.2") &&
+                version.getGraphicsApi() != GraphicsApi.OPENGL
+            ) {
+                // Vulkan 与 FML 早期窗口的交接尚不兼容
+                disableFmlEarlyWindow(gameDirPath)
+            }
         }
 
         //初始化运行环境
@@ -320,17 +364,22 @@ class GameLauncher(
 
     /**
      * 获取Java运行环境名称，
-     * 如果版本独立设置了运行环境，则直接选定它；
-     * 如果版本未设置，则根据全局设置或自动选择
+     * 如果版本独立设置了有效的运行环境，则直接选定它；
+     * 如果版本未设置或环境失效，则根据全局设置、内置环境或自动选择
      */
     private fun getRuntime(): String {
-        val versionRuntime = version.getJavaRuntime().takeIf { it.isNotEmpty() } ?: ""
-        if (versionRuntime.isNotEmpty()) return versionRuntime
+        val versionRuntime = version.getJavaRuntime()
+        var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
-        val runtime = AllSettings.javaRuntime.getValue()
-        val pickedRuntime = RuntimesManager.loadRuntime(runtime)
+        if (!RuntimesManager.isRuntimeExists(runtime)) {
+            // 全局或版本设置中的环境不存在、已损坏时，回退到内置 Internal-8，并沿用下面的自动选择逻辑
+            runtime = Jre.JRE_8.jreName
+        } else if (versionRuntime.isNotEmpty()) {
+            return runtime
+        }
 
-        if (AllSettings.autoPickJavaRuntime.getValue()) {
+        val pickedRuntime = RuntimesManager.forceReload(runtime)
+        if (GameSettings.autoPickJavaRuntime.getValue()) {
             val loaderInfo = version.getVersionInfo()?.primaryLoader
             //开启了自动选择，根据游戏需求的版本做选择
             val targetJavaVersion = when (loaderInfo?.loader) {
@@ -379,11 +428,7 @@ class GameLauncher(
     }
 
     /**
-     * 关闭 FML 的早期加载屏
-     *
-     * NeoForge 12（MC 26.3+）移除了 -Dfml.earlyprogresswindow 属性通道，仅读取 config/fml.toml
-     * 早期加载屏的渲染会在启动扫描期反复分配 gralloc 缓冲，与启动器 UI 互相阻塞导致界面冻结直至无响应，
-     * 写入 earlyWindowControl = false 关闭
+     * 在可能使用 Vulkan 后端时关闭 FML 的早期加载窗口
      */
     private fun disableFmlEarlyWindow(dir: File) {
         File(dir, "config").let { configDir ->
@@ -435,7 +480,11 @@ private fun checkAndUsedJSPH(envMap: MutableMap<String, String>, runtime: Runtim
     }
 }
 
-private fun setRendererEnv(envMap: MutableMap<String, String>, version: Version) {
+private fun setRendererEnv(
+    envMap: MutableMap<String, String>,
+    version: Version,
+    configuredRenderer: RendererLaunchConfig?,
+) {
     val renderer = Renderers.getCurrentRenderer()
     val rendererId = renderer.getRendererId()
 
@@ -450,17 +499,12 @@ private fun setRendererEnv(envMap: MutableMap<String, String>, version: Version)
         envMap["LIBGL_NORMALIZE"] = "1"
     }
 
-    // 仅当版本独立选择了当前这一渲染器且存在独立配置时，才使用版本独立配置
-    // 无独立配置时环境变量整体跟随全局，全局修改实时生效
-    envMap += if (renderer is RendererV2Data && version.getVersionConfig().renderer == renderer.getUniqueIdentifier()) {
-        val storage = VersionEnvStorage(version.getVersionPath())
-        if (storage.scoped(renderer.packageName).keys().isEmpty()) {
-            renderer.env.getEnv()
-        } else {
-            renderer.env.getEnv(storage)
-        }
+    if (renderer is ConfigurableRenderer) {
+        envMap += checkNotNull(configuredRenderer) {
+            "Renderer configuration has not been prepared"
+        }.environment
     } else {
-        renderer.getRendererEnv().value
+        envMap += renderer.getRendererEnv().value
     }
 
     renderer.getRendererEGL()?.let { eglName ->
@@ -492,20 +536,37 @@ private fun setRendererEnv(envMap: MutableMap<String, String>, version: Version)
         return
     }
 
+    if (isSfpewEnabledFor(renderer, version, configuredRenderer)) {
+        envMap["SFPEW_LAYER"] = "1"
+        envMap["SFPEW_EGL"] = envMap["SDL_EGL_LIBRARY"]
+            ?: envMap["POJAVEXEC_EGL"]
+            ?: "libEGL.so"
+        if (version.isSfpewRelaxedContextEnabled()) {
+            envMap["SFPEW_RELAXED_CONTEXT"] = "1"
+        }
+        val sfpewLibraryPath = getSfpewLibraryPath()
+        envMap["SDL_OPENGL_LIBRARY"] = sfpewLibraryPath
+        envMap["SDL_EGL_LIBRARY"] = sfpewLibraryPath
+    }
+
     //插件渲染器（含新版 v2 插件）自带完整的 EGL/GL 与环境变量配置，
     //不应再注入 Mesa/Zink 相关环境变量，否则会覆盖插件自身的图形后端选择，
     //可能导致性能大幅下降或渲染异常（参见上游 Issue #1681 的插件渲染器场景）。
     if (renderer is Plugin || RendererPluginManager.selectedRendererPlugin != null) return
 
-    if (renderer != GL4ESRenderer && renderer != NGGL4ESRenderer) {
-        envMap["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
+    if (renderer.mesaBased) {
+        // Mesa 系渲染器的 OSMesa 桥依据该变量定位 Mesa 库
+        envMap["LIB_MESA_NAME"] = getRendererLibrary() ?: "null"
         envMap["MESA_GLSL_CACHE_DIR"] = PathManager.DIR_CACHE.absolutePath
+    }
+
+    if (renderer.needsZinkDriverOverride) {
+        envMap["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
         envMap["MESA_GL_VERSION_OVERRIDE"] = "4.6"
         envMap["MESA_GLSL_VERSION_OVERRIDE"] = "460"
         envMap["force_glsl_extensions_warn"] = "true"
         envMap["allow_higher_compat_version"] = "true"
         envMap["allow_glsl_extension_directive_midshader"] = "true"
-        envMap["LIB_MESA_NAME"] = getRendererLibrary() ?: "null"
     }
 
     if (!envMap.containsKey("LIBGL_ES")) {
@@ -528,6 +589,16 @@ private fun setRendererEnv(envMap: MutableMap<String, String>, version: Version)
 private fun getRendererLibrary(): String? {
     return if (!Renderers.isCurrentRendererValid()) null
     else Renderers.getCurrentRenderer().getRendererLibrary()
+}
+
+private fun getGameRendererLibrary(version: Version, configuredRenderer: RendererLaunchConfig?): String? {
+    if (!Renderers.isCurrentRendererValid()) return null
+    val renderer = Renderers.getCurrentRenderer()
+    return if (isSfpewEnabledFor(renderer, version, configuredRenderer)) {
+        getSfpewLibraryPath()
+    } else {
+        renderer.getRendererLibrary()
+    }
 }
 
 /**

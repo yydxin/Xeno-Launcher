@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,50 +21,41 @@ package com.movtery.zalithlauncher.game.version.export
 /**
  * 打包的类型
  */
-enum class PackType(val options: PackEditOptions) {
+enum class PackType(val options: PackEditOptions, val fileSuffix: String) {
     /**
      * MCBBS 导出格式
      */
     MCBBS(
-        PackEditOptions.Builder()
+        options = PackEditOptions.Builder()
             .requireAuthor()
             .requireSummary()
             .requireGameArgs()
             .requireJavaArgs()
             .requireWebsiteUrl()
             .requireMinMemory()
-            .build()
+            .build(),
+        fileSuffix = "zip"
     ),
 
     /**
      * Modrinth 标准导出格式
      */
     Modrinth(
-        PackEditOptions.Builder()
+        options = PackEditOptions.Builder()
             .requireSummary()
             .requirePackModrinth()
             .requirePackCurseForge()
-            .build()
+            .build(),
+        fileSuffix = "mrpack"
     ),
 
     CurseForge(
-        PackEditOptions.Builder()
+        options = PackEditOptions.Builder()
             .requireAuthor()
             .requirePackCurseForge()
             .requireMinMemory()
-            .build()
-    ),
-
-    /**
-     * MultiMC 导出格式
-     */
-    MultiMC(
-        PackEditOptions.Builder()
-            .requireAuthor()
-            .requireSummary()
-            .requireMinMemory()
-            .requireMaxMemory()
-            .build()
+            .build(),
+        fileSuffix = "zip"
     ),
 }
 
@@ -75,7 +66,6 @@ class PackEditOptions private constructor(
     val requireJavaArgs: Boolean = false,
     val requireWebsiteUrl: Boolean = false,
     val requireMinMemory: Boolean = false,
-    val requireMaxMemory: Boolean = false,
     val requirePackModrinth: Boolean = false,
     val requirePackCurseForge: Boolean = false
 ) {
@@ -86,7 +76,6 @@ class PackEditOptions private constructor(
         private var requireJavaArgs: Boolean = false
         private var requireWebsiteUrl: Boolean = false
         private var requireMinMemory: Boolean = false
-        private var requireMaxMemory: Boolean = false
         private var requirePackModrinth: Boolean = false
         private var requirePackCurseForge: Boolean = false
 
@@ -96,7 +85,6 @@ class PackEditOptions private constructor(
         fun requireJavaArgs() = this.also { requireJavaArgs = true }
         fun requireWebsiteUrl() = this.also { requireWebsiteUrl = true }
         fun requireMinMemory() = this.also { requireMinMemory = true }
-        fun requireMaxMemory() = this.also { requireMaxMemory = true }
         fun requirePackModrinth() = this.also { requirePackModrinth = true }
         fun requirePackCurseForge() = this.also { requirePackCurseForge = true }
 
@@ -107,7 +95,6 @@ class PackEditOptions private constructor(
             requireJavaArgs = requireJavaArgs,
             requireWebsiteUrl = requireWebsiteUrl,
             requireMinMemory = requireMinMemory,
-            requireMaxMemory = requireMaxMemory,
             requirePackModrinth = requirePackModrinth,
             requirePackCurseForge = requirePackCurseForge
         )

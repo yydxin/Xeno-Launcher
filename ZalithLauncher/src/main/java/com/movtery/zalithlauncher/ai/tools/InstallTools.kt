@@ -12,7 +12,7 @@ package com.movtery.zalithlauncher.ai.tools
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import com.movtery.zalithlauncher.game.download.assets.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.engine.Fetcher
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.path.PathManager
@@ -389,7 +389,7 @@ private suspend fun buildInstallPlan(args: JsonObject): PlanOutcome {
         )
     )
 
-    val dependencies: List<com.movtery.zalithlauncher.game.download.assets.platform.PlatformVersion>
+    val dependencies: List<com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion>
     val dependencyWarnings: List<String>
     try {
         val resolved = PlatformSupport.resolveRequiredDependencies(

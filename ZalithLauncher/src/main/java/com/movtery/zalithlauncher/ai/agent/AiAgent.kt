@@ -61,7 +61,7 @@ class AiAgent(
                 mode
             )
         )
-        messages += history.filterNot { it.role == "system" }
+        messages += trimHistory(history.filterNot { it.role == "system" })
         val produced = mutableListOf<ChatMessage>()
 
         try {
@@ -123,6 +123,41 @@ class AiAgent(
         } catch (e: Throwable) {
             onEvent(AgentEvent.Failed(e.message ?: e::class.java.simpleName))
             return produced
+        }
+    }
+
+    companion object {
+        /** 随请求发送的历史上限：条数与字符数双限额，超出后从最旧的开始裁剪 */
+        private const val MAX_HISTORY_MESSAGES = 60
+        private const val MAX_HISTORY_CHARS = 160_000
+
+        /**
+         * 裁剪历史，避免长会话无限膨胀直至撞上模型上下文上限。
+         * 从最新消息向前保留；裁剪点不能落在工具结果上（其对应的 assistant
+         * 工具调用已被裁掉时，孤立的 tool 消息会被服务商拒绝）。
+         */
+        internal fun trimHistory(history: List<ChatMessage>): List<ChatMessage> {
+            if (history.size <= MAX_HISTORY_MESSAGES && history.sumOf { it.content.length } <= MAX_HISTORY_CHARS) {
+                return history
+            }
+            var start = history.size
+            var chars = 0
+            var count = 0
+            while (start > 0) {
+                val prev = history[start - 1]
+                val nextChars = chars + prev.content.length
+                if (count >= MAX_HISTORY_MESSAGES || (count > 0 && nextChars > MAX_HISTORY_CHARS)) break
+                chars = nextChars
+                count++
+                start--
+            }
+            // 至少保留最后一条（通常是刚发送的用户消息）
+            if (start == history.size && history.isNotEmpty()) start = history.size - 1
+            var result = history.subList(start, history.size)
+            // 丢弃开头孤立的 tool 消息
+            val firstNonTool = result.indexOfFirst { it.role != "tool" }
+            if (firstNonTool > 0) result = result.subList(firstNonTool, result.size)
+            return result
         }
     }
 }

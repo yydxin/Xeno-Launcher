@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -87,6 +87,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.Transparent
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -108,7 +109,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.movtery.zalithlauncher.ui.glass.GlassDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -139,12 +139,16 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.path.URL_MINECRAFT_PURCHASE
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.BaseIconTextButton
+import com.movtery.zalithlauncher.ui.components.ButtonPosition
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.ImePanContainer
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.OwnOutlinedTextField
 import com.movtery.zalithlauncher.ui.components.PetModelView
+import com.movtery.zalithlauncher.ui.components.PositionButton
+import com.movtery.zalithlauncher.ui.components.PositionFilledTonalButton
 import com.movtery.zalithlauncher.ui.components.RadioCard
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleListDialog
@@ -160,6 +164,8 @@ import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -184,6 +190,9 @@ sealed interface MicrosoftLoginOperation {
 
     /** 微软账号相关提示Dialog流程 */
     data object Tip : MicrosoftLoginOperation
+
+    /** 选择微软登录验证方式的Dialog流程 */
+    data object SelectBrowser : MicrosoftLoginOperation
 }
 
 /**
@@ -269,15 +278,27 @@ fun PlayerFace(
     val context = LocalContext.current
     val density = LocalDensity.current
     val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
-    val avatarBitmap = remember(account, refreshKey, refreshWardrobe, density) {
-        getSkinAvatarFromAccount(context, account, avatarSize, density).asImageBitmap()
+    val avatarBitmap by produceState<ImageBitmap?>(null, account, refreshKey, refreshWardrobe, density) {
+        value = withContext(Dispatchers.IO) {
+            getSkinAvatarFromAccount(
+                context = context,
+                account = account,
+                size = avatarSize,
+                density = density
+            ).asImageBitmap()
+        }
     }
 
-    Image(
-        modifier = modifier.size(avatarSize),
-        bitmap = avatarBitmap,
-        contentDescription = null
-    )
+    val avatar = avatarBitmap
+    if (avatar != null) {
+        Image(
+            modifier = modifier.size(avatarSize),
+            bitmap = avatar,
+            contentDescription = null
+        )
+    } else {
+        Spacer(modifier = modifier.size(avatarSize))
+    }
 }
 
 @Composable
@@ -429,7 +450,7 @@ fun LoginMenuDialog(
     onAddAuthServer: () -> Unit,
     onDeleteAuthServer: (server: AuthServer) -> Unit,
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -689,6 +710,78 @@ fun MicrosoftLoginTipDialog(
     )
 }
 
+@Composable
+fun MicrosoftLoginMethodDialog(
+    onDismissRequest: () -> Unit,
+    onSystemBrowser: () -> Unit,
+    onInternalBrowser: () -> Unit
+) {
+    AppDialog(
+        onDismissRequest = onDismissRequest,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .heightIn(max = rememberDialogMaxHeight())
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .padding(all = 6.dp)
+                    .heightIn(max = (maxHeight - 12.dp).coerceAtMost(rememberDialogMaxHeight()))
+                    .wrapContentHeight(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = cardColor(false),
+                contentColor = onCardColor(),
+                shadowElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(all = 16.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.account_supporting_microsoft_tip_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = stringResource(R.string.account_microsoft_login_method_summary),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        PositionButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = ButtonPosition.Top,
+                            onClick = onSystemBrowser
+                        ) {
+                            MarqueeText(text = stringResource(R.string.account_microsoft_login_method_system_browser))
+                        }
+                        PositionFilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = ButtonPosition.Middle,
+                            onClick = onInternalBrowser
+                        ) {
+                            MarqueeText(text = stringResource(R.string.account_microsoft_login_method_internal_browser))
+                        }
+                        PositionFilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = ButtonPosition.Bottom,
+                            onClick = onDismissRequest
+                        ) {
+                            MarqueeText(text = stringResource(R.string.generic_cancel))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private val localNamePattern = Pattern.compile("[^a-zA-Z0-9_]")
 
 @Composable
@@ -732,7 +825,7 @@ fun LocalLoginDialog(
 
     var editUUID by rememberSaveable { mutableStateOf(false) }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {
@@ -962,7 +1055,7 @@ fun OtherServerLoginDialog(
         }
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {
@@ -1164,7 +1257,7 @@ fun OtherAccountReloginDialog(
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = { if (!logging) onDismissRequest() },
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {
@@ -1365,23 +1458,25 @@ fun ChangeSkinDialog(
     val previewCape by produceState<ByteArray?>(null, currentCapeToLoad, availableCapes) {
         if (!account.isMicrosoftAccount()) return@produceState
 
-        value = if (currentCapeToLoad != EmptyCape) {
-            // 列表已加载完成才会走到这里
-            runCatching {
-                currentCapeToLoad
-                    .getFile(PathManager.DIR_ACCOUNT_CAPE)
-                    .inputStream()
-                    .use { it.readBytes() }
-            }.getOrNull()
-        } else if (availableCapes == null && account.getCapeFile().exists()) {
-            // 列表就绪前若本地有缓存披风则优先显示，列表加载完或切换时更新 ↑
-            runCatching {
-                account.getCapeFile()
-                    .inputStream()
-                    .use { it.readBytes() }
-            }.getOrNull()
-        } else {
-            null
+        value = withContext(Dispatchers.IO) {
+            if (currentCapeToLoad != EmptyCape) {
+                // 列表已加载完成才会走到这里
+                runCatching {
+                    currentCapeToLoad
+                        .getFile(PathManager.DIR_ACCOUNT_CAPE)
+                        .inputStream()
+                        .use { it.readBytes() }
+                }.getOrNull()
+            } else if (availableCapes == null && account.getCapeFile().exists()) {
+                // 列表就绪前若本地有缓存披风则优先显示，列表加载完或切换时更新 ↑
+                runCatching {
+                    account.getCapeFile()
+                        .inputStream()
+                        .use { it.readBytes() }
+                }.getOrNull()
+            } else {
+                null
+            }
         }
     }
 
@@ -1392,17 +1487,19 @@ fun ChangeSkinDialog(
 
     // 皮肤状态变化时重载预览皮肤
     val previewSkin by produceState<ByteArray?>(null, skinState) {
-        value = when (skinState) {
-            ChangeSkin.None -> account.getSkinFile()
-                .takeIf { it.exists() }
-                ?.inputStream()
-                ?.use { it.readBytes() }
-            is ChangeSkin.ChangeSkinData -> runCatching {
-                skinState.cacheFile
-                    .inputStream()
-                    .use { it.readBytes() }
-            }.getOrNull()
-            ChangeSkin.ResetSkin -> null
+        value = withContext(Dispatchers.IO) {
+            when (skinState) {
+                ChangeSkin.None -> account.getSkinFile()
+                    .takeIf { it.exists() }
+                    ?.inputStream()
+                    ?.use { it.readBytes() }
+                is ChangeSkin.ChangeSkinData -> runCatching {
+                    skinState.cacheFile
+                        .inputStream()
+                        .use { it.readBytes() }
+                }.getOrNull()
+                ChangeSkin.ResetSkin -> null
+            }
         }
     }
     val previewArm = when (skinState) {
@@ -1411,7 +1508,7 @@ fun ChangeSkinDialog(
         ChangeSkin.ResetSkin -> ArmModel.Classic
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             usePlatformDefaultWidth = false
@@ -1428,7 +1525,6 @@ fun ChangeSkinDialog(
             Surface(
                 modifier = Modifier
                     .padding(all = 6.dp)
-                    .heightIn(min = (maxHeight * 0.85f).coerceAtMost(rememberDialogMaxHeight()))
                     .heightIn(max = (maxHeight - 12.dp).coerceAtMost(rememberDialogMaxHeight())),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = cardColor(false),
@@ -1725,14 +1821,16 @@ fun CapeListItem(
     density: Density,
     onClick: () -> Unit,
 ) {
-    val avatar = remember(cape, density) {
-        if (cape != EmptyCape) {
-            getCapeAvatar(
-                cape = cape,
-                size = size,
-                density = density
-            )?.asImageBitmap()
-        } else null
+    val avatar by produceState<ImageBitmap?>(null, cape, density) {
+        value = withContext(Dispatchers.IO) {
+            if (cape != EmptyCape) {
+                getCapeAvatar(
+                    cape = cape,
+                    size = size,
+                    density = density
+                )?.asImageBitmap()
+            } else null
+        }
     }
 
     Row(
@@ -1746,14 +1844,15 @@ fun CapeListItem(
             onClick = onClick
         )
 
-        if (avatar != null) {
-            val displayWidth = with(density) { avatar.width.toDp() }
-            val displayHeight = with(density) { avatar.height.toDp() }
+        val avatarBitmap = avatar
+        if (avatarBitmap != null) {
+            val displayWidth = with(density) { avatarBitmap.width.toDp() }
+            val displayHeight = with(density) { avatarBitmap.height.toDp() }
             Image(
                 modifier = Modifier
                     .width(displayWidth)
                     .height(displayHeight),
-                bitmap = avatar,
+                bitmap = avatarBitmap,
                 contentDescription = null
             )
 

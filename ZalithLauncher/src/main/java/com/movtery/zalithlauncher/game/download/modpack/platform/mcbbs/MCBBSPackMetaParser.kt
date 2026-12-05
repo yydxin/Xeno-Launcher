@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@ import com.movtery.zalithlauncher.game.download.modpack.platform.AbstractPack
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.game.download.modpack.platform.SimplePackParser
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 private const val TAG = "MCBBSPackMetaParser"
@@ -43,6 +44,7 @@ object MCBBSPackMetaParser : SimplePackParser<MCBBSManifest>(
         val result = runCatching {
             super.parse(packFolder)
         }.onFailure { th ->
+            if (th is CancellationException) throw th
             Logger.debug(TAG, "${getIdentifier()}: Failed to parse the modpack using \"mcbbs.packmeta\", trying \"manifest.json\" instead.", th)
         }.getOrNull() ?: run {
             //如果无法使用 mcbbs.packmeta 解析，则尝试使用 manifest.json

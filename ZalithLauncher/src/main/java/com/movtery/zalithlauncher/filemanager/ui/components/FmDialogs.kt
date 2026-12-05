@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -387,7 +387,6 @@ fun FmCheckEditDialog(
 
 
 /** 通用下拉选择框 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> ExposedDropdown(
     selectedText: String,
@@ -419,7 +418,9 @@ fun <T> ExposedDropdown(
 
         GlassExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             options.forEach { option ->
                 DropdownMenuItem(

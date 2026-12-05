@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions.layouts
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.version.installed.SettingState
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.screens.content.elements.VersionIconImage
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
@@ -202,8 +202,7 @@ fun VersionOverviewItem(
     modifier: Modifier = Modifier,
     version: Version,
     versionName: String = version.getVersionName(),
-    versionSummary: String,
-    refreshKey: Any? = null
+    versionSummary: String
 ) {
     Row(
         modifier = modifier,
@@ -212,23 +211,17 @@ fun VersionOverviewItem(
     ) {
         VersionIconImage(
             version = version,
-            modifier = Modifier.size(34.dp),
-            refreshKey = refreshKey
+            modifier = Modifier.size(34.dp)
         )
         Column(
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                maxLines = 1,
+            MarqueeText(
                 text = versionName,
                 style = MaterialTheme.typography.labelLarge
             )
-            Text(
-                modifier = Modifier
-                    .alpha(0.7f)
-                    .basicMarquee(iterations = Int.MAX_VALUE),
-                maxLines = 1,
+            MarqueeText(
+                modifier = Modifier.alpha(0.7f),
                 text = versionSummary,
                 style = MaterialTheme.typography.labelMedium
             )

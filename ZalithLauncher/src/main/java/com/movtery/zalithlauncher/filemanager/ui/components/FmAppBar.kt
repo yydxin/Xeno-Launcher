@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,6 @@ package com.movtery.zalithlauncher.filemanager.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,9 +53,9 @@ import com.movtery.zalithlauncher.filemanager.config.FmConfig
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmSecondaryTextColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmTopbarColors
 import com.movtery.zalithlauncher.filemanager.viewmodel.SortConfig
+import com.movtery.zalithlauncher.ui.components.marquee
 
 /** 文件管理器顶部应用栏 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FmAppBar(
     currentPath: String,
@@ -149,7 +147,9 @@ fun FmAppBar(
                 onDismissRequest = {
                     menuExpanded = false
                     sortExpanded = false
-                }
+                },
+                shape = MaterialTheme.shapes.large,
+                shadowElevation = 3.dp
             ) {
                 DropdownMenuItem(
                     text = {
@@ -299,7 +299,7 @@ fun AppBarSubTexts(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.basicMarquee(Int.MAX_VALUE),
+        modifier = modifier.marquee(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -342,7 +342,9 @@ private fun SortSubmenu(
 
     DropdownMenu(
         expanded = expanded,
-        onDismissRequest = { onExpandedChange(false) }
+        onDismissRequest = { onExpandedChange(false) },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 3.dp
     ) {
         SortMenuItem(
             labelRes = R.string.fm_sort_name,

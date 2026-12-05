@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.3
+
+同步上游 ZalithLauncher2 2.7.2 → 2.9.1（versionCode 10003）。
+
+### 上游同步（按版本）
+- **2.8**：SFPEW 兼容层（按版本单独设置 + 自动选择 EGL Context 模式）、地区限制回滚（XL 本就不带地区限制，与上游一致）、设置系统重构为 Renderer/Game/Control/Launcher/GameUi/Misc 六类。
+- **2.8.2**：渲染器配置修复、SFPEW 兼容提示。
+- **2.9**：版本级「使用系统 Vulkan 驱动」设置；Addon 快捷下载（搜索 ID 结果、收藏页入口）与 CurseForge/Modrinth API 更新；NoteWeaver（nbs 音乐加载播放、VMActivity 集成、效果台、音符粒子谱面下落）与帮助对话框；启动时游戏信息内显示渲染器；更新检查与赞助名单 Gitee 镜像回退；assets 下载官方源优先 + 镜像回退；MobileGlues 渲染器自定义配置更新；主界面版本管理入口标注式引导；欢迎页适配手表小屏。
+- **2.9.1**：SFPEW 版本支持修复、渲染器配置随渲染器加载。
+
+### AI 功能完善
+- 长会话上下文裁剪（60 条 / 160,000 字符双限额，从最新向前保留）。
+- 会话保存改为临时文件 + rename 原子写，落盘走 NonCancellable + IO 线程；单个会话文件损坏不再拖垮聊天页。
+- 流式输出已开始后不再整单重试，避免重复输出。
+- 点停止后保留已生成的半截回答并落盘；串话防护（按会话 id 校验）。
+
+### 修复
+- AI 工具与整合包更新的 Modrinth/CurseForge 调用按上游 2.9 新 API 改写（searchAddons/getProjectVersions/PlatformVersion 接口方法）。
+- 合并后类型错误修复：AnimatedColumn/AnimatedItem 新 API 迁移、微软登录异常导入、重复导入/重复方法清理、Coil3 导入、TransitionAnimationType 恢复。
+
+### 说明
+- 上游「用户协议与隐私政策私有化，仅随官方构建分发」是上游官方构建的发行策略，未引入 XL。
+- 真机验证（启动、登录、下载、渲染、AI 联网等）需在设备上回归。
+
 ## 1.0.2
 
 液态玻璃覆盖修复（versionCode 10002）。

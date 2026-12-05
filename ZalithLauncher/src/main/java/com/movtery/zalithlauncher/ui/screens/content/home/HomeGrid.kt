@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,8 +23,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
@@ -70,7 +67,7 @@ import com.movtery.cardgrid.state.CardSeed
 import com.movtery.cardgrid.ui.CardGrid
 import com.movtery.cardgrid.ui.CardGridAutoScroll
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardManager
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardSettingsHost
@@ -231,25 +228,12 @@ fun HomeGrid(
                 state = state,
                 containerColor = cardColor(),
                 contentColor = onCardColor(),
-                cardSurface = { surfaceModifier, shape, container, foreground, elevation, content ->
-                    com.movtery.zalithlauncher.ui.glass.GlassCard(
-                        modifier = surfaceModifier,
-                        shape = shape,
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = container, contentColor = foreground
-                        ),
-                        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = elevation)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().backgroundGlass(
-                                blur = AllSettings.backgroundBlur.state,
-                                color = container,
-                                enabled = !com.movtery.zalithlauncher.ui.glass.isGlassActive(
-                                    com.movtery.zalithlauncher.ui.glass.GlassScope.Cards
-                                )
-                            ), content = content
-                        )
-                    }
+                cardBackground = { base ->
+                    base.backgroundGlass(
+                        blur = LauncherSettings.backgroundBlur.state,
+                        color = cardColor(),
+                        enabled = true
+                    )
                 },
             )
         }
@@ -313,9 +297,7 @@ private fun AdjustingBar(
     }
 
     Surface(
-        modifier = Modifier
-            .padding(all = 3.dp)
-            .barGuard(),
+        modifier = Modifier.padding(all = 3.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -361,20 +343,6 @@ private fun AdjustingBar(
                     contentDescription = stringResource(R.string.generic_done)
                 )
             }
-        }
-    }
-}
-
-/**
- * 消费落在自身范围内的全部指针事件
- */
-private fun Modifier.barGuard(): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false).consume()
-        while (true) {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-            if (event.changes.none { it.pressed }) return@awaitEachGesture
         }
     }
 }

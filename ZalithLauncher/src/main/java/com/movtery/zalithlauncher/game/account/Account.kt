@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
 import com.movtery.zalithlauncher.game.account.wardrobe.getLocalUUIDWithSkinModel
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.joinAll
@@ -101,8 +102,9 @@ data class Account(
             FileUtils.moveFile(tempFile, targetFile)
             Logger.info(TAG, "Update skin success")
         }.onFailure { e ->
-            Logger.error(TAG, "Could not update skin", e)
             FileUtils.deleteQuietly(tempFile)
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Could not update skin", e)
         }
     }
 
@@ -117,8 +119,9 @@ data class Account(
             FileUtils.moveFile(tempFile, targetFile)
             Logger.info(TAG, "Update cape success")
         }.onFailure { e ->
-            Logger.error(TAG, "Could not update cape", e)
             FileUtils.deleteQuietly(tempFile)
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Could not update cape", e)
         }
     }
 }

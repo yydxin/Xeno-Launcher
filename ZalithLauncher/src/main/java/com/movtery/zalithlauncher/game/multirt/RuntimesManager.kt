@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -76,6 +76,21 @@ object RuntimesManager {
 
     fun getNearestJreName(majorVersion: Int): String? {
         return findNearestPositive(majorVersion, getRuntimes()) { it.javaVersion }?.value?.name
+    }
+
+    /** 查找指定 Java 大版本中首个架构兼容的运行时名称 */
+    fun getCompatibleJreName(majorVersion: Int): String? {
+        return getRuntimes().firstOrNull { it.javaVersion == majorVersion && it.isCompatible() }?.name
+    }
+
+    /** @return 运行时是否存在 */
+    fun isRuntimeExists(name: String): Boolean {
+        return name.isNotEmpty() && RUNTIME_FOLDER.child(name).isDirectory
+    }
+
+    /** @return 运行时是否可用 */
+    fun isRuntimeUsable(name: String): Boolean {
+        return name.isNotEmpty() && loadRuntime(name).isCompatible()
     }
 
     fun forceReload(name: String): Runtime {
@@ -182,6 +197,14 @@ object RuntimesManager {
         val targetXawtLib = dest.child(libFolder, "libawt_xawt.so")
         if (targetXawtLib.exists()) targetXawtLib.delete()
         FileUtils.copyFile(localXawtLib, targetXawtLib)
+
+        // 补装 libjsound.so
+        val localJsoundLib = File(PathManager.DIR_NATIVE_LIB, "libjsound.so")
+        if (localJsoundLib.exists()) {
+            val targetJsoundLib = dest.child(libFolder, "libjsound.so")
+            if (targetJsoundLib.exists()) targetJsoundLib.delete()
+            FileUtils.copyFile(localJsoundLib, targetJsoundLib)
+        }
     }
 
     @Throws(IOException::class)

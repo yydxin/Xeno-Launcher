@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.ui.glass.GlassDialog as Dialog
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 
@@ -57,7 +58,7 @@ fun LogShareMenu(
     when (operation) {
         is LogShareMenuOperation.None -> {}
         is LogShareMenuOperation.ShowMenu -> {
-            Dialog(
+            AppDialog(
                 onDismissRequest = {
                     onChange(LogShareMenuOperation.None)
                 }

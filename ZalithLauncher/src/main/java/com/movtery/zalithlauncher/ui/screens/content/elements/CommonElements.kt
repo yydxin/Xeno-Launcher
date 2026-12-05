@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -85,6 +85,7 @@ import com.movtery.zalithlauncher.coroutine.TaskStage
 import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.TaskLogCard
@@ -165,7 +166,8 @@ fun SortByDropdownMenu(
     currentEnum: SortByEnum,
     onEnumChanged: (SortByEnum) -> Unit,
     isAscending: Boolean,
-    onToggleSortOrder: () -> Unit
+    onToggleSortOrder: () -> Unit,
+    enabled: Boolean = true,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -178,6 +180,7 @@ fun SortByDropdownMenu(
                 onClick = {
                     onEnumChanged(item)
                 },
+                enabled = enabled,
                 trailingIcon = if (item == currentEnum) {
                     {
                         IconButton(
@@ -242,6 +245,8 @@ fun rememberMultipleUriImportTaskBuilder(
                                 context.copyLocalFile(uri, outputFile)
                                 //成功复制，如调用者有额外操作，可使用回调运行
                                 cOnFileCopied(task, outputFile)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 val eString = e.getMessageOrToString()
                                 val messageString = if (cErrorMessage != null) {
@@ -272,7 +277,8 @@ fun ImportMultipleFileButton(
     progressUris: (uris: List<Uri>) -> Unit,
     modifier: Modifier = Modifier,
     painter: Painter = painterResource(R.drawable.ic_add),
-    text: String = stringResource(R.string.generic_import)
+    text: String = stringResource(R.string.generic_import),
+    enabled: Boolean = true,
 ) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -288,7 +294,8 @@ fun ImportMultipleFileButton(
             launcher.launch(extension.extensionToMimeType())
         },
         painter = painter,
-        text = text
+        text = text,
+        enabled = enabled,
     )
 }
 
@@ -359,7 +366,7 @@ fun TitleTaskFlowDialog(
     onCancel: () -> Unit = {},
     logOutput: TaskLogOutput? = null
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             dismissOnClickOutside = false,
@@ -451,7 +458,7 @@ private fun TaskFlowListColumn(
                 .weight(1f, fill = false),
             state = scrollState
         ) {
-            items(tasks) { task ->
+            items(tasks, key = { it.task.id }) { task ->
                 InstallingTaskItem(
                     modifier = Modifier
                         .fillMaxWidth()

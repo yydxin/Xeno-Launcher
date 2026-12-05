@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -70,7 +70,7 @@ public final class ZLBridge {
     @Keep public static native void setupBridgeWindow(Object surface);
     @Keep public static native void releaseBridgeWindow();
     @Keep public static native void moveWindow(int xOffset, int yOffset);
-    @Keep public static native int[] renderAWTScreenFrame();
+    @Keep public static native int renderAWTScreenFrame(int[] outArray);
 
     //Input
     @Keep public static native void sendInputData(int type, int i1, int i2, int i3, int i4);

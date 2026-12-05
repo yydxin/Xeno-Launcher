@@ -36,7 +36,8 @@ class ChatStore(private val context: Context) {
 
     fun load(id: String): ChatSession? {
         val file = File(dir, "$id.json").takeIf { it.isFile } ?: return null
-        return load(file)
+        // 文件损坏时返回 null（回退到其他会话），不要让单个坏文件拖垮整个聊天页
+        return runCatching { load(file) }.getOrNull()
     }
 
     private fun load(file: File): ChatSession {
@@ -78,7 +79,15 @@ class ChatStore(private val context: Context) {
             addProperty("completionTokens", session.completionTokens)
             add("messages", gson.toJsonTree(session.messages, messageListType))
         }
-        File(dir, "${session.id}.json").writeText(gson.toJson(root))
+        // 原子写：先写临时文件再 rename，避免进程被杀时留下写了一半的会话文件
+        val target = File(dir, "${session.id}.json")
+        val tmp = File(dir, "${session.id}.json.tmp")
+        tmp.writeText(gson.toJson(root))
+        if (!tmp.renameTo(target)) {
+            // rename 失败时退化为直接覆盖，并清理临时文件
+            target.writeText(gson.toJson(root))
+            tmp.delete()
+        }
         if (currentId() == session.id) pref.edit().putString("current", session.id).apply()
     }
 

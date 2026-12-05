@@ -14,7 +14,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.movtery.zalithlauncher.ai.search.WebSearchClient
 import com.movtery.zalithlauncher.ai.search.WebSearchException
-import com.movtery.zalithlauncher.game.download.assets.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackMeta
 import com.movtery.zalithlauncher.game.download.modpack.update.ModpackDiff
 import com.movtery.zalithlauncher.game.download.modpack.update.ModpackUpdateService

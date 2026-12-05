@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -107,6 +107,7 @@ import com.movtery.zalithlauncher.filemanager.viewmodel.TrashItemView
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashListView
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashSortConfig
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashViewState
+import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.utils.formatDate
@@ -274,10 +275,13 @@ private fun TrashContent(
 
     val contentState = if (list.loading) null else list.items
 
-    Box(
+    PullToRefreshLayout(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = contentAlpha.value }
+            .graphicsLayer { alpha = contentAlpha.value },
+        isRefreshing = false,
+        enabled = !list.loading,
+        onRefresh = vm::refreshTrashList,
     ) {
         AnimatedContent(
             targetState = contentState,
@@ -492,7 +496,9 @@ private fun TrashSingleMenu(
     Box {
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = onDismiss
+            onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.fm_property)) },
@@ -529,7 +535,9 @@ private fun TrashMultiMenu(
     Box {
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = onDismiss
+            onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.fm_trash_restore)) },
@@ -571,7 +579,9 @@ private fun FmTrashMoreMenu(
         onDismissRequest = {
             menuExpanded = false
             sortExpanded = false
-        }
+        },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 3.dp
     ) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.generic_refresh)) },
@@ -604,7 +614,9 @@ private fun FmTrashMoreMenu(
 
         DropdownMenu(
             expanded = sortExpanded,
-            onDismissRequest = { sortExpanded = false }
+            onDismissRequest = { sortExpanded = false },
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             FmTrashSortMenuItem(
                 labelRes = R.string.fm_sort_name,

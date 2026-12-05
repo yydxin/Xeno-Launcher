@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -202,6 +202,7 @@ class ModpackImporter(
                             val result = runCatching {
                                 parser.parse(packFolder = packDir)
                             }.onFailure { th ->
+                                if (th is CancellationException) throw th
                                 Logger.debug(TAG, "${parser.getIdentifier()} parser does not recognize this format", th)
                             }.getOrNull()
 

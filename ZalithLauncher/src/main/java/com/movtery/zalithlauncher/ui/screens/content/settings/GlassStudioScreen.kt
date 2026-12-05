@@ -64,6 +64,7 @@ import com.kyant.backdrop.effects.lens
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.glass.GlassConfig
 import com.movtery.zalithlauncher.ui.glass.GlassPreset
@@ -99,9 +100,11 @@ fun GlassStudioScreen(
         val tier = if (com.movtery.zalithlauncher.ui.glass.LocalGlassGameRunning.current) GlassTier.FROST
         else AllSettings.glassTierOverride.state.resolve()
 
+        val initialGlassConfigJson = AllSettings.glassConfigJson.state
         var config by remember {
-            mutableStateOf(GlassConfig.fromJson(AllSettings.glassConfigJson.state))
+            mutableStateOf(GlassConfig.fromJson(initialGlassConfigJson))
         }
+        var savedJson by remember { mutableStateOf(initialGlassConfigJson) }
         var presetName by remember { mutableStateOf("") }
         var importText by remember { mutableStateOf("") }
         var showImport by remember { mutableStateOf(false) }
@@ -116,8 +119,10 @@ fun GlassStudioScreen(
 
         fun persist(updated: GlassConfig) {
             config = updated.sanitized()
-            val extra = GlassConfig.parseUnknown(AllSettings.glassConfigJson.state)
-            AllSettings.glassConfigJson.save(GlassConfig.toJson(config, extra))
+            val extra = GlassConfig.parseUnknown(savedJson)
+            val json = GlassConfig.toJson(config, extra)
+            savedJson = json
+            AllSettings.glassConfigJson.save(json)
         }
 
         val previewBackdrop = rememberLayerBackdrop()
@@ -128,14 +133,14 @@ fun GlassStudioScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { columnScope ->
+        ) {
             // ---------- 预览 ----------
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(220.dp)
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                         .clip(RoundedCornerShape(20.dp))
                 ) {
                     // 注意：被 layerBackdrop 录制的内容里**不能**包含任何玻璃面板，
@@ -181,11 +186,11 @@ fun GlassStudioScreen(
             }
 
             // ---------- 参数 ----------
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(
@@ -225,11 +230,11 @@ fun GlassStudioScreen(
             }
 
             // ---------- 预设 ----------
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(
@@ -356,11 +361,11 @@ fun GlassStudioScreen(
             }
 
             // ---------- 诊断 ----------
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(

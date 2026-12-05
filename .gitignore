@@ -34,6 +34,9 @@ build-support/
 *.hprof
 /captures/
 /design/xeno_icon_512.png
+LWJGL/build/
+LWJGL/*/build/
+/legal-docs
 
 # Local AI/editor session state
 .zcode/
@@ -49,3 +52,7 @@ build-support/
 .trae/
 .gemini/
 .ampersand/
+.awb/
+workspace/
+
+.vscode/

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -42,6 +42,7 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -98,6 +99,7 @@ class OfflineYggdrasilServer(
                     runCatching {
                         block()
                     }.onFailure { e ->
+                        if (e is CancellationException) throw e
                         Logger.error(TAG, "Internal server error", e)
                     }
                 }
@@ -155,7 +157,8 @@ class OfflineYggdrasilServer(
         return runBlocking {
             try {
                 engine.resolvedConnectors().firstOrNull()?.port
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 null
             }
         }

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
 import com.movtery.zalithlauncher.game.version.installed.getVersionIconFile
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
@@ -110,7 +111,9 @@ open class MultiMCPack(
                         } ?: File(minecraftDir, "icon.png")
                         
                         if (iconFile.exists() && iconFile.isFile) {
-                            iconFile.copyTo(getVersionIconFile(versionFolder))
+                            val targetIconFile = getVersionIconFile(versionFolder)
+                            iconFile.copyTo(targetIconFile)
+                            LocalFileRevisions.notifyChanged(targetIconFile)
                             //成功复制后，原本有的图标应该被删除
                             iconFile.delete()
                         }

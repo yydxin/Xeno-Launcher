@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +65,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.LauncherSettings
+import com.movtery.zalithlauncher.ui.screens.content.elements.DisabledAlpha
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
@@ -82,17 +82,18 @@ fun SimpleTextInputField(
     color: Color = cardColor(influencedByBackground),
     contentColor: Color = onCardColor(),
     shape: Shape = RoundedCornerShape(percent = 50),
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
     contextPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     textStyle: TextStyle = TextStyle(color = contentColor).copy(fontSize = 12.sp),
     cursorBrush: Brush = SolidColor(LocalTextSelectionColors.current.handleColor),
     singleLine: Boolean = false,
     imePanEnabled: Boolean = true,
+    enabled: Boolean = true,
 ) {
     Surface(
         modifier = if (imePanEnabled) modifier.imePanAnchor() else modifier,
         color = color,
-        contentColor = contentColor,
+        contentColor = if (enabled) contentColor else contentColor.copy(alpha = DisabledAlpha),
         shape = shape
     ) {
         val focusManager = LocalFocusManager.current
@@ -128,7 +129,8 @@ fun SimpleTextInputField(
                     }
                     innerTextField()
                 }
-            }
+            },
+            enabled = enabled,
         )
     }
 }
@@ -261,7 +263,6 @@ fun SmallOutlinedEditField(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnOutlinedTextField(
     value: String,

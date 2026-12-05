@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -95,8 +95,12 @@ suspend fun downloadFile(
     outputFile: File,
     sha1: String? = null,
     sizeCallback: (Long) -> Unit = {}
-): Unit = withTimeout(DOWNLOAD_PER_FILE_TIMEOUT.milliseconds) {
-    DownloadEngine.download(DownloadRequest(listOf(url), outputFile, sha1), sizeCallback = sizeCallback)
+): Unit = try {
+    withTimeout(DOWNLOAD_PER_FILE_TIMEOUT.milliseconds) {
+        DownloadEngine.download(DownloadRequest(listOf(url), outputFile, sha1), sizeCallback = sizeCallback)
+    }
+} catch (_: TimeoutCancellationException) {
+    throw TimeoutException("Download timed out after ${DOWNLOAD_PER_FILE_TIMEOUT}ms: $url")
 }
 
 /**
@@ -108,8 +112,12 @@ suspend fun downloadFileFromSources(
     outputFile: File,
     sha1: String? = null,
     sizeCallback: (Long) -> Unit = {}
-): Unit = withTimeout(DOWNLOAD_SOURCES_TIMEOUT.milliseconds) {
-    DownloadEngine.download(DownloadRequest(urls, outputFile, sha1), sizeCallback = sizeCallback)
+): Unit = try {
+    withTimeout(DOWNLOAD_SOURCES_TIMEOUT.milliseconds) {
+        DownloadEngine.download(DownloadRequest(urls, outputFile, sha1), sizeCallback = sizeCallback)
+    }
+} catch (_: TimeoutCancellationException) {
+    throw TimeoutException("Download timed out after ${DOWNLOAD_SOURCES_TIMEOUT}ms: $outputFile")
 }
 
 /**

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -58,13 +58,24 @@ object VersionViewModelStores {
         val remaining = holderCounts[version]?.dec() ?: 0
         if (remaining <= 0) {
             holderCounts.remove(version)
-            if (currentVersions.none { it === version }) {
+            if (isStale(version, currentVersions)) {
                 //由承载屏幕的组合销毁触发，必然处于主线程，可直接清理
                 stores.remove(version)?.clear()
             }
         } else {
             holderCounts[version] = remaining
         }
+    }
+
+    /**
+     * 判定一个版本的 store 是否已失效、可以销毁
+     */
+    private fun isStale(version: Version, currentVersions: Collection<Version>): Boolean {
+        val sameVersionExists = currentVersions.any {
+            // 同名且同游戏目录即视为同一版本
+            it.getVersionName() == version.getVersionName() && it.getGameHome() == version.getGameHome()
+        }
+        return !sameVersionExists && currentVersions.none { it.getGameHome() == version.getGameHome() }
     }
 
     /**

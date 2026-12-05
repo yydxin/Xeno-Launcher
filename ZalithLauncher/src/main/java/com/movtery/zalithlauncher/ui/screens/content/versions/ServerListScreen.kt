@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,7 +22,6 @@ import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,11 +84,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.movtery.zalithlauncher.ui.glass.GlassDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,18 +106,23 @@ import com.movtery.zalithlauncher.game.version.multiplayer.description.Component
 import com.movtery.zalithlauncher.game.version.multiplayer.description.ServerDescription
 import com.movtery.zalithlauncher.game.version.multiplayer.description.StringDescription
 import com.movtery.zalithlauncher.ui.base.BaseScreen
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
 import com.movtery.zalithlauncher.ui.components.EdgeDirection
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.ImePanContainer
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.OwnOutlinedTextField
+import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
 import com.movtery.zalithlauncher.ui.components.ScalingLabel
 import com.movtery.zalithlauncher.ui.components.ShimmerBox
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleTextInputField
 import com.movtery.zalithlauncher.ui.components.SingleLineTextCheck
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.fadeEdge
+import com.movtery.zalithlauncher.ui.components.marquee
+import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
@@ -137,7 +138,6 @@ import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
-import com.movtery.zalithlauncher.utils.animation.swapAnimateDpAsState
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEmptyOrBlank
@@ -147,6 +147,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -347,8 +348,9 @@ private class ServerListViewModel(
      */
     fun filterServers() {
         searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        searchJob = viewModelScope.launch(Dispatchers.Default) {
             val servers = filteredServers()
+            if (!isActive) return@launch
             _servers.update { servers }
         }
     }
@@ -507,10 +509,7 @@ fun ServerListScreen(
             version = version
         )
 
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
-        )
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         ServerDataOperation(
             operation = viewModel.dataOperation,
@@ -537,64 +536,70 @@ fun ServerListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             paddingValues = PaddingValues()
         ) {
-            when (viewModel.operation) {
-                is ServerListOperation.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
-                    }
-                }
-                is ServerListOperation.LoadedData -> {
-                    val servers by viewModel.servers.collectAsStateWithLifecycle()
+            Column (modifier = Modifier.fillMaxSize()) {
+                ServerListHeader(
+                    searchName = viewModel.searchName,
+                    onSearchNameChange = {
+                        viewModel.searchName = it
+                        viewModel.filterServers()
+                    },
+                    onAddServer = {
+                        viewModel.dataOperation = ServerDataOperation.AddServer
+                    },
+                    refreshServers = {
+                        viewModel.loadServer()
+                    },
+                    enabled = viewModel.operation is ServerListOperation.LoadedData,
+                )
 
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        ServerListHeader(
-                            searchName = viewModel.searchName,
-                            onSearchNameChange = {
-                                viewModel.searchName = it
-                                viewModel.filterServers()
-                            },
-                            onAddServer = {
-                                viewModel.dataOperation = ServerDataOperation.AddServer
-                            },
-                            refreshServers = {
-                                viewModel.loadServer()
-                            }
-                        )
+                PullToRefreshLayout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    isRefreshing = false,
+                    enabled = viewModel.operation !is ServerListOperation.Loading,
+                    onRefresh = viewModel::loadServer,
+                ) {
+                    when (viewModel.operation) {
+                        is ServerListOperation.LoadedData -> {
+                            val servers by viewModel.servers.collectAsStateWithLifecycle()
 
-                        ServerListBody(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            servers = servers,
-                            isSavingServer = viewModel.saving,
-                            onLoad = { viewModel.loadServer(it) },
-                            onRefresh = { viewModel.loadServer(it, true) },
-                            onCopy = { viewModel.copy(context, it) },
-                            onPlay = { address ->
-                                onQuickPlay(version, address)
-                            },
-                            onEdit = { data ->
-                                viewModel.dataOperation = ServerDataOperation.EditServer(data)
-                            },
-                            onDelete = { data ->
-                                viewModel.dataOperation = ServerDataOperation.DeleteServer(data)
-                            },
-                            onAddToHome = { server ->
-                                ServerCardManager.addCard(
-                                    name = server.name,
-                                    serverIp = server.originIp,
-                                    icon = server.icon
-                                )
+                            ServerListBody(
+                                modifier = Modifier.fillMaxSize(),
+                                servers = servers,
+                                isSavingServer = viewModel.saving,
+                                onLoad = { viewModel.loadServer(it) },
+                                onRefresh = { viewModel.loadServer(it, true) },
+                                onCopy = { viewModel.copy(context, it) },
+                                onPlay = { address ->
+                                    onQuickPlay(version, address)
+                                },
+                                onEdit = { data ->
+                                    viewModel.dataOperation = ServerDataOperation.EditServer(data)
+                                },
+                                onDelete = { data ->
+                                    viewModel.dataOperation = ServerDataOperation.DeleteServer(data)
+                                },
+                                onAddToHome = { server ->
+                                    ServerCardManager.addCard(
+                                        name = server.name,
+                                        serverIp = server.originIp,
+                                        icon = server.icon
+                                    )
+                                }
+                            )
+                        }
+                        is ServerListOperation.Loading -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingIndicator()
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -610,7 +615,8 @@ private fun ServerListHeader(
     refreshServers: () -> Unit,
     modifier: Modifier = Modifier,
     inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor()
+    inputFieldContentColor: Color = onItemColor(),
+    enabled: Boolean = true,
 ) {
     CardTitleLayout(modifier = modifier) {
         BoxWithConstraints(
@@ -634,7 +640,8 @@ private fun ServerListHeader(
                     },
                     color = inputFieldColor,
                     contentColor = inputFieldContentColor,
-                    singleLine = true
+                    singleLine = true,
+                    enabled = enabled,
                 )
 
                 val scrollState = rememberScrollState()
@@ -658,11 +665,13 @@ private fun ServerListHeader(
                     IconTextButton(
                         onClick = onAddServer,
                         painter = painterResource(R.drawable.ic_add),
-                        text = stringResource(R.string.servers_list_add_server)
+                        text = stringResource(R.string.servers_list_add_server),
+                        enabled = enabled,
                     )
 
                     IconButton(
-                        onClick = refreshServers
+                        onClick = refreshServers,
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
@@ -800,7 +809,7 @@ private fun ServerItem(
                     ) {
                         //服务器名称
                         MinecraftColorTextNormal(
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            modifier = Modifier.marquee(),
                             inputText = item.name,
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1
@@ -1203,7 +1212,7 @@ private fun ServerEditDialog(
         ip.isEmptyOrBlank()
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {

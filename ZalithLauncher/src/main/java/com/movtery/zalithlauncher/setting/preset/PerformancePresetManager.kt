@@ -21,6 +21,8 @@ package com.movtery.zalithlauncher.setting.preset
 import android.content.Context
 import com.movtery.zalithlauncher.game.launch.MCOptions
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.PerformancePreset
 import com.movtery.zalithlauncher.utils.device.checkVulkanSupport
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -98,17 +100,17 @@ object PerformancePresetManager {
                 .toInt()
                 .coerceIn(lowerBound, upperBound)
 
-            AllSettings.ramAllocation.save(targetMemory)
+            GameSettings.ramAllocation.save(targetMemory)
             AllSettings.presetRenderDistance.save(preset.renderDistanceCap)
             AllSettings.presetMaxFps.save(preset.fpsCap)
 
-            if (!onlyIfRendererEmpty || AllSettings.renderer.getValue().isBlank()) {
-                AllSettings.renderer.save(recommendRenderer(context, preset))
+            if (!onlyIfRendererEmpty || RendererSettings.renderer.getValue().isBlank()) {
+                RendererSettings.renderer.save(recommendRenderer(context, preset))
             }
 
             // 用户已经自定义过 JVM 参数时不覆盖
-            if (AllSettings.jvmArgs.getValue().isBlank()) {
-                AllSettings.jvmArgs.save(G1_JVM_ARGS)
+            if (GameSettings.jvmArgs.getValue().isBlank()) {
+                GameSettings.jvmArgs.save(G1_JVM_ARGS)
             }
 
             AllSettings.performancePreset.save(preset.name)
@@ -117,7 +119,7 @@ object PerformancePresetManager {
             Logger.info(
                 TAG,
                 "Applied preset ${preset.name}: memory=${targetMemory}MB, " +
-                "renderer=${AllSettings.renderer.getValue()}, " +
+                "renderer=${RendererSettings.renderer.getValue()}, " +
                 "renderDistanceCap=${preset.renderDistanceCap}, fpsCap=${preset.fpsCap}"
             )
         }.onFailure {

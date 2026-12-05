@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.enums.GlassTheme
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.glass.GlassTierOverride
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
@@ -63,12 +64,12 @@ fun AppearanceSettingsScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { columnScope ->
-            AnimatedItem(columnScope) { yOffset ->
+        ) {
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     EnumSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -96,11 +97,11 @@ fun AppearanceSettingsScreen(
                 }
             }
 
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     Text(
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
@@ -150,11 +151,11 @@ fun AppearanceSettingsScreen(
                 }
             }
 
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     Text(
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
@@ -190,11 +191,11 @@ fun AppearanceSettingsScreen(
                 }
             }
 
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single,
                     title = "参数与预设请到「玻璃调试工坊」",
                     summary = stringResource(R.string.appearance_studio_hint),

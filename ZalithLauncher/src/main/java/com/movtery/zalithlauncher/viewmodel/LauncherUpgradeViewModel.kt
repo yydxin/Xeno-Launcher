@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,29 +40,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
-import com.movtery.zalithlauncher.path.GLOBAL_JSON
-import com.movtery.zalithlauncher.path.URL_PROJECT_INFO
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.projectInfoSources
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleListDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.DisabledAlpha
 import com.movtery.zalithlauncher.ui.upgrade.UpgradeDialog
 import com.movtery.zalithlauncher.ui.upgrade.UpgradeFilesDialog
-import com.movtery.zalithlauncher.upgrade.GithubContentApi
 import com.movtery.zalithlauncher.upgrade.RemoteData
 import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
+import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.logging.Logger
-import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
-import com.movtery.zalithlauncher.utils.network.withRetry
-import com.movtery.zalithlauncher.utils.string.decodeBase64
-import io.ktor.client.request.get
+import com.movtery.zalithlauncher.utils.network.fetchJsonFromSources
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "LauncherUpgradeVM"
@@ -76,13 +70,6 @@ sealed interface LauncherUpgradeOperation {
     /** 打开网盘分享 */
     data class OpenCloudDrive(val cloudDrive: RemoteData.CloudDrive) : LauncherUpgradeOperation
 }
-
-/**
- * 最新版本的信息获取源
- */
-private const val LATEST_VERSION = "latest_version_md.json"
-private const val LATEST_API_URL = "$URL_PROJECT_INFO/$LATEST_VERSION"
-private const val LATEST_API_CHINESE_URL = "https://repo.miawa.cn/zalith-info/v2/$LATEST_VERSION"
 
 /**
  * 用于记录启动器更新 ViewModel
@@ -114,7 +101,7 @@ class LauncherUpgradeViewModel: ViewModel() {
      * 更新最后一次检查的时间
      */
     private fun updateLastCheckTime() {
-        AllSettings.lastUpgradeCheck.save(System.currentTimeMillis())
+        UpgradePrefs.lastUpgradeCheck = System.currentTimeMillis()
     }
 
     /**
@@ -127,7 +114,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (
                 isWithinRateLimit(
                     time = TimeUnit.HOURS.toMillis(1L),
-                    lastCheckTime = AllSettings.lastUpgradeCheck.getValue()
+                    lastCheckTime = UpgradePrefs.lastUpgradeCheck
                 )
             ) {
                 Logger.info(TAG, "App start check: Within rate limit, skipping")
@@ -138,7 +125,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (data != null) {
                 checkForUpgrade(
                     data = data,
-                    lastIgnored = AllSettings.lastIgnoredVersion.getValue(),
+                    lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = true, //启动时检查忽略用户已忽略的版本
                     onUpgrade = { data ->
                         operation = LauncherUpgradeOperation.Upgrade(data)
@@ -163,7 +150,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (
                 isWithinRateLimit(
                     time = TimeUnit.SECONDS.toMillis(5L),
-                    lastCheckTime = AllSettings.lastUpgradeCheck.getValue()
+                    lastCheckTime = UpgradePrefs.lastUpgradeCheck
                 )
             ) throw TooFrequentOperationException()
 
@@ -173,7 +160,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (data != null) {
                 checkForUpgrade(
                     data = data,
-                    lastIgnored = AllSettings.lastIgnoredVersion.getValue(),
+                    lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = false,
                     onUpgrade = { data ->
                         operation = LauncherUpgradeOperation.Upgrade(data)
@@ -192,29 +179,14 @@ class LauncherUpgradeViewModel: ViewModel() {
     private suspend fun fetchRemoteData(): RemoteData? {
         return withContext(Dispatchers.IO) {
             runCatching {
-                withRetry(logTag = "LauncherUpgrade", maxRetries = 2) {
-                    //获取最新的启动器信息
-                    val api = GLOBAL_CLIENT.get(LATEST_API_URL).safeBodyAsJson<GithubContentApi>()
-                    //需要Base64解密
-                    val contentString = decodeBase64(api.content)
-                    GLOBAL_JSON.decodeFromString(RemoteData.serializer(), contentString)
-                }
+                fetchJsonFromSources(
+                    sources = projectInfoSources("v2/latest_version_md.json"),
+                    deserializer = RemoteData.serializer()
+                )
             }.getOrElse { e ->
-                if (Locale.getDefault().language == "zh") {
-                    runCatching {
-                        Logger.info(TAG, "Check for updates in the Chinese region.")
-                        //在中国地区，可能因为无法访问 Github API 导致获取更新信息失败
-                        withRetry(logTag = "LauncherUpgrade_Chinese", maxRetries = 2) {
-                            GLOBAL_CLIENT.get(LATEST_API_CHINESE_URL).safeBodyAsJson<RemoteData>()
-                        }
-                    }.getOrElse { e ->
-                        Logger.warning(TAG, "Failed to check for launcher upgrade!", e)
-                        null
-                    }
-                } else {
-                    Logger.warning(TAG, "Failed to check for launcher upgrade!", e)
-                    null
-                }
+                if (e is CancellationException) throw e
+                Logger.warning(TAG, "Failed to check for launcher upgrade!", e)
+                null
             }
         }
     }

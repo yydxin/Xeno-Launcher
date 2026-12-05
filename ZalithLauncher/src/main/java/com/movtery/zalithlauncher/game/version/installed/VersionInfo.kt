@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.game.version.installed
 import android.os.Parcelable
 import androidx.annotation.Keep
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
+import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import kotlinx.parcelize.Parcelize
 
 @Keep
@@ -29,7 +30,7 @@ class VersionInfo(
     val minecraftVersion: String,
     val quickPlay: QuickPlay,
     val loaderInfos: List<LoaderInfo>,
-    val type: String? = null
+    val type: MinecraftVersion.Type,
 ): Parcelable {
     /**
      * 主加载器

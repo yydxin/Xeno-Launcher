@@ -108,10 +108,18 @@ class AiChatViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         refreshProviders()
-        sessions = store.loadAll()
-        val currentId = store.currentId()
-        val loaded = currentId?.let { store.load(it) } ?: sessions.firstOrNull()
-        if (loaded != null) selectSession(loaded) else newSession()
+        // 会话文件读写放 IO 线程，避免长会话列表在主线程卡顿
+        viewModelScope.launch {
+            val loadedSessions = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                store.loadAll()
+            }
+            sessions = loadedSessions
+            val currentId = store.currentId()
+            val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                currentId?.let { store.load(it) }
+            } ?: loadedSessions.firstOrNull()
+            if (loaded != null) selectSession(loaded) else newSession()
+        }
     }
 
     fun refreshProviders() {
@@ -254,7 +262,7 @@ class AiChatViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 produced = agent.run(session.messages.toList()) { event -> events.trySend(event) }
             } catch (e: CancellationException) {
-                throw e
+                // 用户点停止：不向上抛，让下面的收尾逻辑把已生成的半截回答保存下来
             } catch (e: Throwable) {
                 error = friendlyError(e)
             } finally {
@@ -264,24 +272,37 @@ class AiChatViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             if (produced.isEmpty() && streamingText.isNotBlank()) {
-                produced = listOf(ChatMessage(role = "assistant", content = streamingText))
+                // 停止/异常时 streamChat 未返回整轮结果，用已流出的文本拼出半截回答
+                produced = listOf(
+                    ChatMessage(
+                        role = "assistant",
+                        content = streamingText,
+                        reasoning = streamingReasoning
+                    )
+                )
             }
 
             if (produced.isNotEmpty()) {
                 session.messages.addAll(produced)
             }
             session.updatedAt = System.currentTimeMillis()
-            store.save(session)
-            sessions = store.loadAll()
-            current = session
-            messages.clear()
-            messages.addAll(session.messages)
+            // 协程可能已被取消（用户停止），落盘必须在 NonCancellable 中完成
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                store.save(session)
+            }
+            // 若用户已切换到别的会话，只落盘，不覆盖新会话的界面状态
+            if (current?.id == session.id) {
+                sessions = store.loadAll()
+                current = session
+                messages.clear()
+                messages.addAll(session.messages)
 
-            streamingText = ""
-            streamingReasoning = ""
-            liveTools.clear()
-            toolProgress = null
-            generating = false
+                streamingText = ""
+                streamingReasoning = ""
+                liveTools.clear()
+                toolProgress = null
+                generating = false
+            }
             confirmRequest = null
             confirmDeferred?.complete(false)
             confirmDeferred = null
@@ -308,13 +329,16 @@ class AiChatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun stop() {
+        // 只取消任务：已生成内容的保存与状态清理由 send 的收尾逻辑统一完成，
+        // 在这里提前清 streamingText 会把半截回答抹掉。
         job?.cancel()
         job = null
-        generating = false
-        streamingText = ""
-        streamingReasoning = ""
-        liveTools.clear()
-        toolProgress = null
+        if (!generating) {
+            streamingText = ""
+            streamingReasoning = ""
+            liveTools.clear()
+            toolProgress = null
+        }
     }
 
     private fun handleEvent(event: AgentEvent) {

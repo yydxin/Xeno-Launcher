@@ -20,11 +20,11 @@ package com.movtery.zalithlauncher.game.download.modpack.update
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformReleaseType
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.MCIM_CURSEFORGE_API
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.curseForgeCDNUrl
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredModrinthSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredPlatformSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.MCIM_CURSEFORGE_API
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.curseForgeCDNUrl
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredModrinthSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredPlatformSearcher
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackMeta
 import com.movtery.zalithlauncher.game.download.modpack.meta.ModpackPlatform
 import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
@@ -111,7 +111,7 @@ object PackUpdateSource {
                 searchers = mirroredModrinthSource(),
                 printLog = false
             ) { searcher ->
-                searcher.getVersionsChunk(projectID = projectId)
+                searcher.getProjectVersions(projectID = projectId)
             }
         } catch (e: CancellationException) {
             throw e

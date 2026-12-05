@@ -3,8 +3,8 @@ package com.movtery.zalithlauncher.ai.tools
 import android.content.Context
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import com.movtery.zalithlauncher.game.download.assets.platform.Platform
-import com.movtery.zalithlauncher.game.download.assets.platform.PlatformVersion
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion
 import com.movtery.zalithlauncher.game.download.modpack.install.ModPackInstaller
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import kotlinx.coroutines.CompletableDeferred

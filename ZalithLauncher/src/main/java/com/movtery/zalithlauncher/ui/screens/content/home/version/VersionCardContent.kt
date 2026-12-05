@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,14 +18,12 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.home.version
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -66,6 +64,8 @@ import com.movtery.cardgrid.model.CardState
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
+import com.movtery.zalithlauncher.ui.components.MarqueeText
+import com.movtery.zalithlauncher.ui.components.marquee
 import com.movtery.zalithlauncher.ui.screens.content.elements.VersionIconImage
 import com.movtery.zalithlauncher.ui.screens.content.home.CardIconShape
 
@@ -84,7 +84,6 @@ private val DetailItemGap = 2.dp
 /**
  * 版本卡片内容
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardState.VersionCardContent(cardId: String) {
     val states by VersionCardManager.cards.collectAsStateWithLifecycle()
@@ -287,7 +286,7 @@ private fun InfoRow(version: Version) {
     Row(
         modifier = Modifier
             .alpha(0.7f)
-            .basicMarquee(iterations = Int.MAX_VALUE),
+            .marquee(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -316,11 +315,8 @@ private fun CardNameText(
     showDetails: Boolean
 ) {
     card?.record?.versionName?.let { name ->
-        Text(
-            modifier = modifier
-                .basicMarquee(iterations = Int.MAX_VALUE)
-                .then(if (version == null) Modifier.alpha(0.55f) else Modifier),
-            maxLines = 1,
+        MarqueeText(
+            modifier = modifier.let { if (version == null) it.alpha(0.55f) else it },
             text = version?.homeCardTitle() ?: name,
             style = MaterialTheme.typography.labelLarge
         )

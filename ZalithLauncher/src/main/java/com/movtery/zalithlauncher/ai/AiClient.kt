@@ -83,14 +83,23 @@ class AiClient(
         var attempt = 0
         while (true) {
             coroutineContext.ensureActive()
+            // 本轮是否已向界面输出过增量：一旦输出过就禁止整单重试，
+            // 否则重试会从头重播，界面上会出现重复内容。
+            var emitted = false
             try {
                 val request = buildRequest(url, body)
-                return withContext(Dispatchers.IO) { executeStream(request, onDelta, onReasoning) }
+                return withContext(Dispatchers.IO) {
+                    executeStream(
+                        request,
+                        onDelta = { emitted = true; onDelta(it) },
+                        onReasoning = { emitted = true; onReasoning(it) }
+                    )
+                }
             } catch (e: AiException) {
                 val retryable = e.kind == AiException.Kind.RATE_LIMIT ||
                     e.kind == AiException.Kind.SERVER ||
                     e.kind == AiException.Kind.NETWORK
-                if (!retryable || attempt >= MAX_RETRIES) throw e
+                if (!retryable || emitted || attempt >= MAX_RETRIES) throw e
                 val waitMs = when (e.kind) {
                     AiException.Kind.RATE_LIMIT -> 1500L * (attempt + 1)
                     else -> 800L * (attempt + 1)

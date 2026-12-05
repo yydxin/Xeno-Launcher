@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,11 +23,11 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.assets.platform.curseforge.models.fixedFileUrl
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredCurseForgeSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredModrinthSource
-import com.movtery.zalithlauncher.game.download.assets.platform.mirroredPlatformSearcher
-import com.movtery.zalithlauncher.game.download.assets.platform.modrinth.models.getPrimary
+import com.movtery.zalithlauncher.game.download.addon.platform.curseforge.models.fixedFileUrl
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredCurseForgeSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredModrinthSource
+import com.movtery.zalithlauncher.game.download.addon.platform.mirroredPlatformSearcher
+import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.getPrimary
 import com.movtery.zalithlauncher.game.download.modpack.platform.modrinth.ModrinthManifest
 import com.movtery.zalithlauncher.game.version.export.AbstractExporter
 import com.movtery.zalithlauncher.game.version.export.ExportInfo
@@ -38,6 +38,7 @@ import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -140,9 +141,6 @@ class ModrinthPackExporter: AbstractExporter(
         }
     }
 
-    override val fileSuffix: String
-        get() = "mrpack"
-
     private suspend fun packRemote(
         packCurseForge: Boolean,
         gamePath: File,
@@ -169,6 +167,8 @@ class ModrinthPackExporter: AbstractExporter(
                                     ) { searcher ->
                                         searcher.getVersionByLocalFile(file, sha1)
                                     }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
                                 }.getOrNull() ?: return@async null
 
                                 val modrinthFile = version.files.getPrimary() ?: return@async null
@@ -182,6 +182,8 @@ class ModrinthPackExporter: AbstractExporter(
                                     ) { searcher ->
                                         searcher.getVersionByLocalFile(file, sha1)
                                     }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
                                 }.getOrNull() ?: return@async null
 
                                 version.fixedFileUrl() ?: return@async null
@@ -210,6 +212,7 @@ class ModrinthPackExporter: AbstractExporter(
                             files.add(resourceFile)
                             true
                         }.onFailure {
+                            if (it is CancellationException) throw it
                             Logger.warning(TAG, "Failed to obtain remote data for ${file.name}!", it)
                         }.getOrDefault(false)
 

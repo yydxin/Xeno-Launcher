@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -61,6 +61,8 @@ class EventViewModel : ViewModel() {
             data class SwitchIme(val mode: TextInputMode?) : Game
             /** 刷新游戏画面分辨率 */
             data object RefreshSize : Game
+            /** 打开 NoteWeaver 播放器 */
+            data object OpenNoteWeaver : Game
             /** 用户按下系统返回键 */
             data object OnBack : Game
             /** [com.movtery.zalithlauncher.game.launch.handler.AbstractHandler.onResume] */
@@ -85,6 +87,8 @@ class EventViewModel : ViewModel() {
         }
         /** 检查更新 */
         data object CheckUpdate : Event
+        /** 查看当月赞助者 */
+        data object ShowSponsors : Event
         /** 在浏览器访问链接 */
         data class OpenLink(val url: String) : Event
         /** 让 MainActivity 防止熄屏 */

@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,7 +21,6 @@ package com.movtery.zalithlauncher.ui.screens.content.home.server
 import com.movtery.zalithlauncher.ui.glass.GlassToast as Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -100,6 +99,7 @@ import com.movtery.zalithlauncher.game.version.multiplayer.description.Component
 import com.movtery.zalithlauncher.game.version.multiplayer.description.ComponentDescriptionRoot
 import com.movtery.zalithlauncher.game.version.multiplayer.description.ServerDescription
 import com.movtery.zalithlauncher.game.version.multiplayer.description.StringDescription
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.ImePanContainer
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.ui.components.MarqueeText
@@ -290,9 +290,7 @@ private fun HeaderRow(card: ServerCardState?, iconSize: Dp) {
                 verticalArrangement = Arrangement.spacedBy(DetailItemGap)
             ) {
                 card?.record?.name?.let { name ->
-                    Text(
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                        maxLines = 1,
+                    MarqueeText(
                         text = name,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -328,9 +326,7 @@ private fun RowContent(
             verticalArrangement = Arrangement.spacedBy(DetailItemGap)
         ) {
             card?.record?.name?.let { name ->
-                Text(
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                    maxLines = 1,
+                MarqueeText(
                     text = name,
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -755,7 +751,7 @@ private fun ServerCardSettingsDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.download_assets_filter_game_version),
+                                text = stringResource(R.string.download_addon_filter_game_version),
                                 style = MaterialTheme.typography.labelMedium
                             )
                             MenuTextButton(
@@ -815,7 +811,7 @@ private fun ServerCardSettingsDialog(
         }
         if (usableVersions.isEmpty()) {
             SimpleAlertDialog(
-                title = stringResource(R.string.download_assets_filter_game_version),
+                title = stringResource(R.string.download_addon_filter_game_version),
                 text = stringResource(R.string.versions_manage_no_versions),
                 onDismiss = { showVersionPicker = false }
             )
@@ -856,7 +852,7 @@ private fun VersionPickerDialog(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = stringResource(R.string.download_assets_filter_game_version),
+                text = stringResource(R.string.download_addon_filter_game_version),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -952,7 +948,7 @@ private fun CardDialogFrame(
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {

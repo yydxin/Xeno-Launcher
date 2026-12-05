@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -77,17 +77,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.apache.commons.io.FileUtils
 import java.io.File
-import java.util.UUID
+import java.util.*
 import io.ktor.client.plugins.ResponseException as KtorResponseException
 import kotlinx.coroutines.flow.combine as kotlinxCombine
 
@@ -118,7 +116,9 @@ sealed interface AccountManageIntent {
 
     /** 执行微软登录流程 */
     data class PerformMicrosoftLogin(
+        val useSystemBrowser: Boolean,
         val toWeb: (url: String) -> Unit,
+        val toSystemBrowser: (url: String) -> Unit,
         val backToMain: () -> Unit,
         val checkIfInWebScreen: () -> Boolean
     ) : AccountManageIntent
@@ -178,15 +178,6 @@ sealed interface AccountManageIntent {
 }
 
 /**
- * 账号管理界面单次副作用 (MVI Effect)
- * 用于处理错误弹窗等瞬时事件
- */
-sealed class AccountManageEffect {
-    /** 在 UI 层显示错误信息对话框 */
-    data class ShowError(val title: AndroidStringText, val message: AndroidStringText) : AccountManageEffect()
-}
-
-/**
  * 账号管理界面 ViewModel
  * 
  * 核心逻辑处理器，负责将 Intent 转化为状态更新或副作用。
@@ -197,11 +188,15 @@ sealed class AccountManageEffect {
 @HiltViewModel(assistedFactory = AccountManageViewModel.Factory::class)
 class AccountManageViewModel @AssistedInject constructor(
     @Assisted private val eventViewModel: EventViewModel,
+    @Assisted private val submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
-        fun create(eventViewModel: EventViewModel): AccountManageViewModel
+        fun create(
+            eventViewModel: EventViewModel,
+            submitError: (ErrorViewModel.ThrowableMessage) -> Unit
+        ): AccountManageViewModel
     }
     private val _loginMenuOp = MutableStateFlow<LoginMenuOperation>(LoginMenuOperation.None)
 
@@ -214,9 +209,6 @@ class AccountManageViewModel @AssistedInject constructor(
     private val _accountSkinOp = MutableStateFlow<AccountSkinOperation>(AccountSkinOperation.None)
     private val _accountSkinDialogState = MutableStateFlow(AccountSkinDialogState())
     private val _accountCapeOpMap = MutableStateFlow<Map<String, List<PlayerProfile.Cape>>>(emptyMap())
-
-    private val _effect = Channel<AccountManageEffect>(Channel.BUFFERED)
-    val effect = _effect.receiveAsFlow()
 
     /**
      * 登录相关操作状态流统一管理
@@ -417,6 +409,12 @@ class AccountManageViewModel @AssistedInject constructor(
                     )
                 }
             }.onFailure { th ->
+                if (th is CancellationException) {
+                    _accountSkinDialogState.update {
+                        it.copy(importingSkin = false)
+                    }
+                    throw th
+                }
                 emitError(
                     androidText(R.string.account_change_skin_failed_to_import),
                     androidText(th.getMessageOrToString())
@@ -431,9 +429,7 @@ class AccountManageViewModel @AssistedInject constructor(
 
     /** 内部方法：发送错误通知 */
     private fun emitError(title: AndroidStringText, message: AndroidStringText) {
-        viewModelScope.launch(Dispatchers.Main) {
-            _effect.send(AccountManageEffect.ShowError(title, message))
-        }
+        submitError(ErrorViewModel.ThrowableMessage(title, message))
     }
 
     /** 内部方法：发送 Toast 消息 */
@@ -448,9 +444,11 @@ class AccountManageViewModel @AssistedInject constructor(
     private fun performMicrosoftLogin(intent: AccountManageIntent.PerformMicrosoftLogin) {
         microsoftLogin(
             context,
-            intent.toWeb,
-            intent.backToMain,
-            intent.checkIfInWebScreen,
+            useSystemBrowser = intent.useSystemBrowser,
+            toWeb = intent.toWeb,
+            toSystemBrowser = intent.toSystemBrowser,
+            backToMain = intent.backToMain,
+            checkIfInWebScreen = intent.checkIfInWebScreen,
             { onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(it)) },
             showToast = ::emitToast,
             { emitError(it.title, it.message) }
@@ -515,7 +513,7 @@ class AccountManageViewModel @AssistedInject constructor(
                         task.updateMessage(androidText(R.string.account_change_skin_uploading))
                         uploadSkin(MINECRAFT_SERVICES_URL, account.accessToken, skinFile, skinModel)
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
 
@@ -601,7 +599,7 @@ class AccountManageViewModel @AssistedInject constructor(
                         _accountCapeOpMap.update { it + (account.uniqueUUID to profile.capes) }
                         AccountsManager.refreshWardrobe()
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
                 },
@@ -643,7 +641,7 @@ class AccountManageViewModel @AssistedInject constructor(
                             capeId
                         )
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
 

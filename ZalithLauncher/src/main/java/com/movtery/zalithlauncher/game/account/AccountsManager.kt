@@ -1,6 +1,6 @@
 /*
  * Zalith Launcher 2
- * Copyright (C) 2025 MovTery <movtery228@qq.com> and contributors
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,10 +25,11 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServerDao
-import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,7 +105,7 @@ object AccountsManager {
         ))
         _accountsFlow.value = _accounts.toList()
 
-        if (_accounts.isNotEmpty() && !isAccountExists(AllSettings.currentAccount.getValue())) {
+        if (_accounts.isNotEmpty() && !isAccountExists(MiscSettings.currentAccount.getValue())) {
             setCurrentAccountInternal(_accounts[0])
         }
 
@@ -211,7 +212,7 @@ object AccountsManager {
      */
     private fun getCurrentAccount(): Account? {
         return _accounts.find {
-            it.uniqueUUID == AllSettings.currentAccount.getValue()
+            it.uniqueUUID == MiscSettings.currentAccount.getValue()
         } ?: _accounts.firstOrNull()
     }
 
@@ -224,7 +225,7 @@ object AccountsManager {
     }
 
     private fun setCurrentAccountInternal(account: Account) {
-        AllSettings.currentAccount.save(account.uniqueUUID)
+        MiscSettings.currentAccount.save(account.uniqueUUID)
     }
 
     /**
@@ -253,6 +254,7 @@ object AccountsManager {
             //同时设置当前账号
             setCurrentAccountInternal(account)
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Logger.error(TAG, "Failed to save account: ${account.username}", e)
         }
         suspendReloadAccounts()
@@ -278,6 +280,7 @@ object AccountsManager {
             authServerDao.saveServer(server)
             Logger.info(TAG, "Saved auth server: ${server.serverName} -> ${server.baseUrl}")
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Logger.error(TAG, "Failed to save auth server: ${server.serverName}", e)
         }
         reloadAuthServers()

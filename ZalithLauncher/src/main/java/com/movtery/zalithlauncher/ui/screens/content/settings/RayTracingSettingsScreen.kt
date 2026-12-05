@@ -38,6 +38,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.enums.RayTracingQuality
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
+import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
@@ -98,13 +99,13 @@ fun RayTracingSettingsScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { columnScope ->
+        ) {
             // ---- 状态 ----
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(
@@ -144,11 +145,11 @@ fun RayTracingSettingsScreen(
             }
 
             // ---- 设备信息 ----
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(
@@ -183,11 +184,11 @@ fun RayTracingSettingsScreen(
             }
 
             // ---- 参数配置 ----
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -245,11 +246,11 @@ fun RayTracingSettingsScreen(
             }
 
             // ---- 说明与重新检测 ----
-            AnimatedItem(columnScope) { yOffset ->
+            AnimatedItem { ctx ->
                 SettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     position = CardPosition.Single
                 ) {
                     Column(
