@@ -516,6 +516,7 @@ dependencies {
     implementation(libs.editor.language.textmate)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     //Project
+    implementation(project(":XenoUI"))
     implementation(project(":LayerController"))
     implementation(project(":ColorPicker"))
     implementation(project(":CardGrid"))

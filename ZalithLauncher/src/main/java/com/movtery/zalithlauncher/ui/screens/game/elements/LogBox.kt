@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -183,7 +184,8 @@ fun LogBox(
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    state = scrollState
+                    state = scrollState,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     items(logList, key = { it.id }) { line ->
                         val textSize = GameSettings.logTextSize.state

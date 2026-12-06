@@ -29,7 +29,11 @@ import android.view.WindowManager
 import com.movtery.zalithlauncher.ui.glass.GlassToast as Toast
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -355,15 +359,28 @@ class MainActivity : BaseAppCompatActivity() {
                         viewModel = backgroundViewModel
                     )
 
-                    MainScreen(
-                        screenBackStackModel = screenBackStackModel,
-                        eventViewModel = eventViewModel,
-                        modpackImportViewModel = modpackImportViewModel,
-                        modifyVersionViewModel = modifyVersionViewModel,
-                        submitError = {
-                            errorViewModel.showError(it)
+                    // 多窗口模式下系统栏会重新可见（FullScreenAppCompatActivity 的全屏机制会
+                    // 在多窗口时把系统 UI 设回 VISIBLE），且刘海屏避让模式仍允许内容进入
+                    // 挖孔区域，主界面自身又没有做安全区避让，顶栏/底部内容会压到状态栏、
+                    // 导航栏与挖孔下。这里仅在多窗口时给主内容补 safeDrawing 安全区，
+                    // 全屏单窗口时行为与之前完全一致（背景层仍可出血）。
+                    Box(
+                        modifier = if (isInMultiWindowMode) {
+                            Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                        } else {
+                            Modifier
                         }
-                    )
+                    ) {
+                        MainScreen(
+                            screenBackStackModel = screenBackStackModel,
+                            eventViewModel = eventViewModel,
+                            modpackImportViewModel = modpackImportViewModel,
+                            modifyVersionViewModel = modifyVersionViewModel,
+                            submitError = {
+                                errorViewModel.showError(it)
+                            }
+                        )
+                    }
 
                     //节日彩蛋效果层
                     FestivalEffects(

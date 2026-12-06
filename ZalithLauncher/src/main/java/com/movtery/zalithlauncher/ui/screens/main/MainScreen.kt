@@ -72,7 +72,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import com.movtery.zalithlauncher.BuildKeys
@@ -273,6 +276,9 @@ fun MainScreen(
                     isExpanded = isTaskMenuExpanded,
                     modifier = Modifier
                         .fillMaxHeight()
+                        // 1.0.4 修复：写死 30% 屏宽在窄屏下不足 150dp，任务项文字/进度被挤压；
+                        // 改为按 220..360dp 钳制后再取 30%
+                        .widthIn(min = 220.dp, max = 360.dp)
                         .fillMaxWidth(0.3f)
                         .align(Alignment.CenterStart)
                         .padding(all = 6.dp)
@@ -377,6 +383,9 @@ private fun <E: TitledNavKey> TopBar(
                 modifier = Modifier.constrainAs(title) {
                     centerVerticallyTo(parent)
                     start.linkTo(backCenter.end, margin = 16.dp)
+                    // 1.0.4 修复：此前标题没有 end 约束，窄屏下会按固有宽度绘制并压到右侧按钮组上
+                    end.linkTo(endButtons.start, margin = 12.dp)
+                    width = Dimension.preferredWrapContent
                 },
                 targetState = parentRes to childRes
             ) { (parent, child) ->
@@ -391,7 +400,8 @@ private fun <E: TitledNavKey> TopBar(
                                 text = BuildKeys.LAUNCHER_NAME,
                                 style = style,
                                 softWrap = softWarp,
-                                maxLines = maxLines
+                                maxLines = maxLines,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             ForkBadge()
@@ -414,7 +424,8 @@ private fun <E: TitledNavKey> TopBar(
                         text = titleText,
                         style = style,
                         softWrap = softWarp,
-                        maxLines = maxLines
+                        maxLines = maxLines,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -443,7 +454,7 @@ private fun <E: TitledNavKey> TopBar(
                             .clip(shape = MaterialTheme.shapes.large)
                             .clickable { changeExpandedState() }
                             .padding(all = 8.dp)
-                            .width(120.dp),
+                            .widthIn(max = 120.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -874,7 +885,9 @@ private fun TaskItem(
                 taskMessage?.let { message ->
                     AndroidStringText(
                         text = message,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 

@@ -1110,6 +1110,12 @@
     <string name="settings_game_graphics_api_summary">设置 Minecraft 26.2+ 将使用的图形 API</string>
     <string name="settings_game_graphics_api_default">跟随游戏设置</string>
     <string name="settings_game_graphics_api_default_opengl">仅首次启动时设置为 OpenGL</string>
+    <string name="settings_game_jvm_gc_profile_title">JVM 垃圾回收档位</string>
+    <string name="settings_game_jvm_gc_profile_summary">仅在未填写自定义 JVM 参数时用于自动生成启动参数；自定义参数永远优先</string>
+    <string name="settings_game_jvm_gc_profile_auto">自动</string>
+    <string name="settings_game_jvm_gc_profile_g1">G1 均衡</string>
+    <string name="settings_game_jvm_gc_profile_zgc">ZGC（Java 21+）</string>
+    <string name="settings_game_jvm_gc_profile_low_memory">省内存</string>
     <string name="settings_game_jvm_args_title">JVM 启动参数</string>
     <string name="settings_game_jvm_args_summary">启动 JVM 时，额外添加的 JVM 参数，不建议在没有把握的情况下进行修改，因为这很有可能导致崩溃</string>
     <string name="versions_config_game_args_title">游戏参数</string>

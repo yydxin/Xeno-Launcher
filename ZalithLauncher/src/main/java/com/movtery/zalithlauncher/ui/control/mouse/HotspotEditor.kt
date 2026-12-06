@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -86,6 +87,8 @@ fun MouseHotspotEditorDialog(
     ) {
         BoxWithConstraints(
             modifier = Modifier
+                // 写死半屏宽在窄窗下会把滑杆列压到不可读，宽度按 300..560dp 钳制后再取半屏
+                .widthIn(min = 300.dp, max = 560.dp)
                 .fillMaxWidth(0.5f)
                 .heightIn(max = rememberDialogMaxHeight())
                 .fillMaxHeight(),

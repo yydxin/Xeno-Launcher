@@ -1,5 +1,6 @@
 [versions]
 agp = "9.3.0"
+composeMultiplatform = "1.13.0"
 targetSdk = "34"
 minSdk = "26"
 #noinspection GradleDependency,NewerVersionAvailable
@@ -145,6 +146,9 @@ dagger-hilt-android-compiler = { group = "com.google.dagger", name = "hilt-andro
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+jetbrains-compose = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 ksp-plugin = { id = "com.google.devtools.ksp", version.ref = "kspPlugin" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "dagger" }

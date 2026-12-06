@@ -19,9 +19,7 @@
 package com.movtery.zalithlauncher.setting
 
 import android.content.Context
-import com.movtery.zalithlauncher.utils.device.Architecture
-import com.movtery.zalithlauncher.utils.platform.bytesToMB
-import com.movtery.zalithlauncher.utils.platform.getTotalMemory
+import com.movtery.zalithlauncher.game.launch.JvmArgsOptimizer
 import com.movtery.zalithlauncher.utils.string.splitPreservingQuotes
 
 private const val LWJGL_LIB_NAME_ARG = "-Dorg.lwjgl.opengl.libname="
@@ -63,16 +61,7 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
  * @return The best default value found.
  */
 fun findBestRAMAllocation(context: Context): Int {
-    if (Architecture.is32BitsDevice) return 696
-
-    val deviceRam = getTotalMemory(context).bytesToMB()
-    return when {
-        deviceRam < 1024 -> 296
-        deviceRam < 1536 -> 448
-        deviceRam < 2048 -> 656
-        deviceRam < 3064 -> 936
-        deviceRam < 4096 -> 1144
-        deviceRam < 6144 -> 1536
-        else -> 2048 //Default RAM allocation for 64 bits
-    }
+    // 1.0.4 起分档收敛到 JvmArgsOptimizer（按总内存动态推荐，含系统预留上限约束）；
+    // 本函数仍只在设置未保存（用户从未手改）时被调用，用户手改的值不会被覆盖。
+    return JvmArgsOptimizer.recommendedRamMb(context)
 }

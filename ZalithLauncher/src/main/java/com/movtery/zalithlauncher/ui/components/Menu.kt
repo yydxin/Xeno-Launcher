@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -153,6 +154,8 @@ fun MenuSubscreen(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                // 宽度按 260..420dp 钳制后再取 1/3 屏宽，避免小窗/分屏下面板被压到不可读
+                .widthIn(min = 260.dp, max = 420.dp)
                 .fillMaxWidth(fraction = 1f / 3f)
                 .fillMaxHeight()
                 .padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
@@ -217,6 +220,7 @@ fun DualMenuSubscreen(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
+                .widthIn(min = 260.dp, max = 420.dp)
                 .fillMaxWidth(fraction = 1f / 3f)
                 .fillMaxHeight()
                 .padding(top = 12.dp, start = 12.dp, bottom = 12.dp)
@@ -254,6 +258,7 @@ fun DualMenuSubscreen(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .widthIn(min = 260.dp, max = 420.dp)
                 .fillMaxWidth(fraction = 1f / 3f)
                 .fillMaxHeight()
                 .padding(top = 12.dp, end = 12.dp, bottom = 12.dp)

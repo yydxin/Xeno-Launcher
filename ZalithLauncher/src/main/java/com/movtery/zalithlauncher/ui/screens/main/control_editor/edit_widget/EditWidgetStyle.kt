@@ -18,8 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.main.control_editor.edit_widget
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,11 +103,15 @@ private fun MainContent(
     if (styles.isNotEmpty()) {
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
-            columns = GridCells.Adaptive(minSize = 120.dp)
+            columns = GridCells.Adaptive(minSize = 120.dp),
+            // 与同类网格（截图管理）统一：边距由 contentPadding + spacedBy 承担，避免首尾行贴边
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(styles) { style ->
                 ChoseStyleItem(
-                    modifier = Modifier.padding(all = 8.dp),
+                    modifier = Modifier,
                     style = style,
                     selected = buttonStyle == style.uuid,
                     onSelectedChange = { selected ->

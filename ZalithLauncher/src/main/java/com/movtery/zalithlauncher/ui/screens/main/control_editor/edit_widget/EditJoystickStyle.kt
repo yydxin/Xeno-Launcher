@@ -1,6 +1,8 @@
 package com.movtery.zalithlauncher.ui.screens.main.control_editor.edit_widget
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,11 +55,14 @@ fun EditJoystickStyle(
             if (joystickStyles.isNotEmpty()) {
                 LazyVerticalGrid(
                     modifier = Modifier.fillMaxSize(),
-                    columns = GridCells.Adaptive(minSize = 120.dp)
+                    columns = GridCells.Adaptive(minSize = 120.dp),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(joystickStyles) { style ->
                         ChoseStyleItem(
-                            modifier = Modifier.padding(all = 8.dp),
+                            modifier = Modifier,
                             style = style,
                             selected = data.joystickStyleId == style.uuid,
                             onSelectedChange = { selected ->

@@ -46,20 +46,23 @@ private const val TAG = "PerformancePreset"
  */
 object PerformancePresetManager {
     /**
-     * 内置 G1GC JVM 参数预设（Aikar's Flags，Minecraft 服务端/客户端社区广泛验证的 G1 调优参数）。
+     * 内置 G1GC JVM 参数预设（Aikar's Flags 的 Android 裁剪版）。
      *
      * 参考：https://docs.papermc.io/paper/aikars-flags
      * 说明：这些参数针对 Minecraft 的“大量短命对象 + 周期性 GC”负载设计，目标是降低 GC 停顿
      * 与 GC 线程对游戏主线程的抢占；它们不改变堆大小（-Xmx 由启动器按内存设置单独传入）。
+     * 1.0.4 相对旧版删去两项对 Android 反效果的参数：AlwaysPreTouch（预触摸整堆拖慢
+     * 冷启动并抬高被系统杀掉的概率）与 PerfDisableSharedMem（桌面取向，Android 无收益）。
+     * 参数拼装已收敛到 JvmArgsOptimizer.g1Args，此处保留一份等价常量供预设引导写入。
      */
     const val G1_JVM_ARGS =
         "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 " +
-        "-XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch " +
+        "-XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC " +
         "-XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M " +
         "-XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 " +
         "-XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 " +
         "-XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 " +
-        "-XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1"
+        "-XX:+UseStringDeduplication -XX:MaxTenuringThreshold=1"
 
     /** 当前选中的预设，未选择时为 null */
     fun current(): PerformancePreset? {

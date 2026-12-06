@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.setting
 
 import com.movtery.zalithlauncher.BuildKeys
+import com.movtery.zalithlauncher.setting.enums.JvmGcProfile
 
 object GameSettings : SettingsRegistry() {
     /**
@@ -55,6 +56,11 @@ object GameSettings : SettingsRegistry() {
      * 自定义Jvm启动参数
      */
     val jvmArgs = stringSetting("jvmArgs", "")
+
+    /**
+     * JVM 垃圾回收档位（仅在未填写自定义参数时用于自动生成启动参数）
+     */
+    val jvmGcProfile = enumSetting("jvmGcProfile", JvmGcProfile.AUTO)
 
     /**
      * 已禁用的原生库插件列表

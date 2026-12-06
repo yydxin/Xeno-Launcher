@@ -745,7 +745,8 @@ private fun ScreenshotGrid(
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 160.dp),
                 modifier = modifier,
-                contentPadding = PaddingValues(12.dp),
+                // 底部留出导出 FAB（56dp + 16dp 边距 + 余量）的高度，避免末行截图被悬浮按钮遮挡
+                contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {

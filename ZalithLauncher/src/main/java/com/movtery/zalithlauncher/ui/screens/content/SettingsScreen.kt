@@ -68,7 +68,6 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.LauncherSettingsSc
 import com.movtery.zalithlauncher.ui.screens.content.settings.AppearanceSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.GlassStudioScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.MobileGluesSettingsScreen
-import com.movtery.zalithlauncher.ui.screens.content.settings.RayTracingSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.RendererSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.onBack
@@ -119,7 +118,6 @@ fun SettingsScreen(
 
 private val settingItems = listOf(
     CategoryItem(NormalNavKey.Settings.Renderer, { CategoryIcon(R.drawable.ic_video_settings, R.string.settings_tab_renderer) }, R.string.settings_tab_renderer),
-    CategoryItem(NormalNavKey.Settings.RayTracing, { CategoryIcon(R.drawable.ic_video_settings, R.string.rt_settings_title) }, R.string.rt_settings_title),
     CategoryItem(NormalNavKey.Settings.Appearance, { CategoryIcon(R.drawable.ic_video_settings, R.string.appearance_settings_title) }, R.string.appearance_settings_title),
     CategoryItem(NormalNavKey.Settings.GlassStudio, { CategoryIcon(R.drawable.ic_video_settings, R.string.glass_studio_title) }, R.string.glass_studio_title),
     CategoryItem(NormalNavKey.Settings.Game, { CategoryIcon(R.drawable.ic_rocket_launch_filled, R.string.settings_tab_game) }, R.string.settings_tab_game),
@@ -226,13 +224,6 @@ private fun NavigationUI(
                         settingsScreenKey = settingsScreenKey,
                         mainScreenKey = mainScreenKey,
                         onOpenLog = openLogScreen
-                    )
-                }
-                entry<NormalNavKey.Settings.RayTracing> {
-                    RayTracingSettingsScreen(
-                        key = key,
-                        settingsScreenKey = settingsScreenKey,
-                        mainScreenKey = mainScreenKey
                     )
                 }
                 entry<NormalNavKey.Settings.Appearance> {

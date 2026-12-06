@@ -171,8 +171,17 @@ class GameLauncher(
 
         CallbackBridge.nativeSetUseInputStackQueue(gameManifest.arguments != null)
 
-        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val javaRuntime = getRuntime()
+        // JVM 参数优先级：版本级自定义 > 全局自定义 > 按 GC 档位自动生成（1.0.4）
+        // 用户在任何一级手填了参数，档位生成都不会介入、不会覆盖。
+        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() }
+            ?: GameSettings.jvmArgs.getValue().takeIf { it.isNotBlank() }
+            ?: JvmArgsOptimizer.buildArgsForLaunch(
+                context = activity,
+                profile = GameSettings.jvmGcProfile.getValue(),
+                javaVersion = RuntimesManager.forceReload(javaRuntime).javaVersion,
+                ramAllocationMb = version.getRamAllocation(activity)
+            )
 
         printLauncherInfo(
             javaArguments = customArgs.takeIf { it.isNotEmpty() } ?: "NONE",

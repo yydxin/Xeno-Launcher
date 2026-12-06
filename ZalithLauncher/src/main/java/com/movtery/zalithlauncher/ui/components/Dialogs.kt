@@ -86,9 +86,10 @@ fun rememberDialogMaxHeight(): Dp {
     val density = LocalDensity.current
     val configurationHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
     val availableHeightPx = minOf(windowInfo.containerSize.height, configurationHeightPx)
-    var maxHeightPx by remember(windowInfo, configuration) { mutableIntStateOf(availableHeightPx) }
-    maxHeightPx = maxOf(maxHeightPx, availableHeightPx)
-    return with(density) { maxHeightPx.toDp() }
+    // 1.0.4 修复：旧实现把历史最大值单调保留（maxOf），先在大屏打开过弹窗、再旋转/分屏到
+    // 小高度窗口时，弹窗仍按旧的大高度布局而溢出。改为始终以当前可用高度为上界；
+    // 输入法动画的短暂压缩由 Dialog 自身的高度动画吸收，不再靠历史最大值兜底。
+    return with(density) { availableHeightPx.toDp() }
 }
 
 /**

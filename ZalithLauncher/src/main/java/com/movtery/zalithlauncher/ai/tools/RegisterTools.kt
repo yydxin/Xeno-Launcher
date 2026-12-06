@@ -30,6 +30,10 @@ fun buildLauncherTools(context: Context): ToolRegistry {
         ListShadersTool,
         ListResourcePacksTool,
 
+        // 只读：启动器全局设置与账号（1.0.4 新增控制类工具）
+        GetLauncherSettingsTool(appContext),
+        GetAccountsTool,
+
         // 只读：版本清单、加载器版本、平台搜索、整合包版本、更新检查、联网搜索
         GetMinecraftVersionsTool,
         GetLoaderVersionsTool,
@@ -60,6 +64,15 @@ fun buildLauncherTools(context: Context): ToolRegistry {
         // 模组批量启停（可逆重命名）与界面跳转
         SetModsEnabledTool,
         OpenScreenTool,
+
+        // 控制类（1.0.4）：全局设置读写、实例选择、账号切换
+        SetLauncherSettingTool(appContext),
+        SelectInstanceTool,
+        SwitchAccountTool,
+
+        // 高风险删除类（1.0.4）：工具层强制 confirm=true，且须先经对话确认
+        DeleteInstanceTool,
+        DeleteModTool,
 
         // 汉化资源包（低风险写入）
         TranslateModsTool

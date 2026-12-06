@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -355,7 +356,8 @@ private fun VersionListMenu(
     DropdownMenu(
         expanded = show && menuAnchor != null && versions.isNotEmpty(),
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.width(260.dp),
+        // 固定 260dp 在小屏/分屏下会顶出右边界被裁，改为上限钳制、允许按内容收窄
+        modifier = Modifier.widthIn(max = 260.dp),
         offset = DpOffset(
             x = with(LocalDensity.current) { menuAnchorX.toDp() },
             y = with(LocalDensity.current) { (-menuAnchorHeight).toDp() } - 8.dp

@@ -46,6 +46,7 @@ import com.movtery.zalithlauncher.path.URL_CLOUD_NATIVE_LIB_PLUGINS
 import com.movtery.zalithlauncher.path.URL_GITHUB_NATIVE_LIB_PLUGINS
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.enums.JvmGcProfile
 import com.movtery.zalithlauncher.setting.enums.PerformancePreset
 import com.movtery.zalithlauncher.setting.preset.PerformancePresetManager
 import com.movtery.zalithlauncher.setting.unit.floatRange
@@ -59,6 +60,7 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.MemoryPreview
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
+import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.EnumSettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.IntSliderSettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.ListSettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCard
@@ -274,6 +276,27 @@ fun GameSettingsScreen(
                                 }
                             )
                         }
+                    )
+
+                    EnumSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = GameSettings.jvmGcProfile,
+                        entries = JvmGcProfile.entries,
+                        title = stringResource(R.string.settings_game_jvm_gc_profile_title),
+                        summary = stringResource(R.string.settings_game_jvm_gc_profile_summary),
+                        getRadioText = { profile ->
+                            stringResource(
+                                when (profile) {
+                                    JvmGcProfile.AUTO -> R.string.settings_game_jvm_gc_profile_auto
+                                    JvmGcProfile.G1_BALANCED -> R.string.settings_game_jvm_gc_profile_g1
+                                    JvmGcProfile.ZGC_GENERATIONAL -> R.string.settings_game_jvm_gc_profile_zgc
+                                    JvmGcProfile.LOW_MEMORY -> R.string.settings_game_jvm_gc_profile_low_memory
+                                }
+                            )
+                        },
+                        getRadioEnable = { true },
+                        maxItemsInEachRow = 2
                     )
 
                     TextInputSettingsCard(

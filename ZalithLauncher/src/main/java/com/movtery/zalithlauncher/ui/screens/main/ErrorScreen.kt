@@ -168,7 +168,7 @@ private fun ErrorScreenLandscape(
         contentWindowInsets = if (LauncherSettings.launcherFullScreen.state) {
             WindowInsets()
         } else {
-            WindowInsets.safeContent.only(WindowInsetsSides.Horizontal)
+            WindowInsets.safeContent.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical)
         }
     ) { innerPadding ->
         Row(

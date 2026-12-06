@@ -174,7 +174,7 @@ fun ResultListLayout(
                     ResultList(
                         modifier = Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 60.dp, bottom = 6.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 60.dp, bottom = 12.dp),
                         classes = classes,
                         data = page.data,
                         swapToDownload = swapToDownload,
