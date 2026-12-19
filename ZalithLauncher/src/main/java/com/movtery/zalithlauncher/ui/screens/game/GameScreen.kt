@@ -777,6 +777,10 @@ fun GameScreen(
                 viewModel.gameMenuState = MenuState.HIDE
                 eventViewModel.sendEvent(EventViewModel.Event.Game.OpenNoteWeaver)
             },
+            onOpenDangoMusic = {
+                viewModel.gameMenuState = MenuState.HIDE
+                eventViewModel.sendEvent(EventViewModel.Event.Game.OpenDangoMusic)
+            },
             enableTerracotta = MiscSettings.enableTerracotta.state,
             onOpenTerracottaMenu = { terracottaViewModel.openMenu() },
             onRefreshWindowSize = { eventViewModel.sendEvent(EventViewModel.Event.Game.RefreshSize) },

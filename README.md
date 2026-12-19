@@ -1,6 +1,6 @@
 # XenoLauncher
 
-基于 [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) 修改的**非官方 Android Minecraft: Java Edition 启动器**，围绕 AI 辅助、渲染器配置和界面体验进行改进。
+基于 [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) 修改的**非官方 Android Minecraft: Java Edition 启动器**，围绕渲染器配置和界面体验进行改进。
 
 > 本项目由社区独立维护，与 ZalithLauncher / ZalithLauncher2 官方及 MovTery 没有隶属、授权或背书关系。保留上游版权、GPL-3.0 及第三方许可声明。
 
@@ -8,20 +8,26 @@
 
 ## 当前版本
 
-- **1.0.2 / versionCode 10002**
+- **1.0.5 / versionCode 10005**（基于上游 ZalithLauncher2 2.9.3）
 - 应用包名：`io.github.yydxin.xenolauncher`
 - 本次 APK：**arm64-v8a**，Android 8.0（API 26）及以上
 - 安装包和 SHA-256 校验文件放在 [Releases](https://github.com/yydxin/Xeno-Launcher/releases)，不混入源码提交。
 
 ## 主要功能
 
-- **AI 助手**：支持 OpenAI 兼容及 Anthropic 接口，包含流式对话、启动日志分析、模组翻译等入口；使用者自行配置服务商，API Key 不随仓库分发。
 - **MobileGlues 渲染器**：内置 ARM64 渲染库，提供 ANGLE、GL 版本、FSR、GLSL 缓存等设置与诊断入口。
 - **液态玻璃界面**：统一卡片、按钮、导航栏、对话框、菜单与弹层，提供独立范围开关及调试工坊。
+- **Dango Music 音乐播放器**：游戏菜单 NoteWeaver 下方入口，网易云音乐 / QQ音乐 / 酷狗音乐扫码登录、搜索、播放、歌单、排行榜与逐字歌词，移植自 [DangoMusic](https://github.com/Sorihiko/DangoMusic)（作者 Sorihiko，GPL-3.0）。
 - **整合包管理**：包含来源识别、更新计划、备份和回滚逻辑，保留存档等受保护文件。
 - **独立更新检查**：查询本仓库的 GitHub Releases，包含包信息、SHA-256 和签名检查逻辑。
 
 以上为代码中提供的功能，不代表所有设备、驱动、模型或整合包组合都已验证。
+
+## 1.0.5：同步上游 2.9.3、移除 AI 功能并新增 Dango Music
+
+- 合并上游 ZalithLauncher2 2.9.2 + 2.9.3 的修复：高清皮肤/披风纹理、PetLib GPU 人物渲染、启动器初始化时序、RtL 版本图标、SDL OpenGL ES 上下文与 GLFW 解绑、离线账号换皮肤 UUID、PanVK 等自定义 Vulkan 驱动插件、版本配置页 Vulkan 检测、版本内容管理器通用后端重构、内建游戏版本列表更新等。
+- **移除 AI 助手功能**：删除 AI 对话/设置入口、服务商配置与 API Key 存储、工具调用与日志诊断等全部 AI 代码；带 AI 的 1.0.4 已备份在 `backup/ai-1.0.4` 分支。升级后旧版保存的 AI 配置与聊天记录不再被读取，可自行清理。
+- 保留液态玻璃界面、MobileGlues 渲染器配置、整合包管理与独立更新检查等 XenoLauncher 自有功能。
 
 ## 1.0.2：液态玻璃覆盖修复
 
@@ -52,7 +58,7 @@
 - JDK 17
 - Gradle 9.5.0（使用仓库提供的 wrapper）
 - Android SDK Platform 37.0 / 37.2、Build Tools 36.0.0
-- AGP 9.3.0、Kotlin 2.4.20（版本由工程统一指定）
+- AGP 9.3.0、Kotlin 2.4.21（版本由工程统一指定）
 
 工程保留对应 ARM64 原生库。只打包 ARM64 且不修改原生代码时，可显式使用预编译模式，避免要求宿主运行 NDK / Rust 编译器：
 
@@ -81,7 +87,7 @@ bash gradlew --no-daemon -Darch=arm64 \
 - 当前发布构建未配置 `OAUTH_CLIENT_ID` 和 `CURSEFORGE_API_KEY`，相关登录或下载能力可能受限；不得把私人凭据写进代码。
 - 光线追踪页面目前是能力检测与设置入口，不包含光追 Mod 或光影包，也不保证设备支持或实际画面改变。
 - 调试时以设置页显示的实际配置目录为准，不要默认检查公共 `/sdcard/MG` 目录。
-- 提交反馈前请移除日志中的账号、令牌、聊天内容和其它个人信息。
+- 提交反馈前请移除日志中的账号、令牌和其它个人信息。
 
 ## Contributors / 贡献者
 

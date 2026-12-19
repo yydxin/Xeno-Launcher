@@ -57,7 +57,6 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryIcon
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryItem
-import com.movtery.zalithlauncher.ui.screens.content.ai.AiProviderSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.AboutInfoScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.ControlManageScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.ControlSettingsScreen
@@ -69,6 +68,9 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.AppearanceSettings
 import com.movtery.zalithlauncher.ui.screens.content.settings.GlassStudioScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.MobileGluesSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.RendererSettingsScreen
+import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.enums.GlassTheme
+import com.movtery.zalithlauncher.ui.screens.clearWith
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
@@ -85,6 +87,17 @@ fun SettingsScreen(
     eventViewModel: EventViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
+    // 玻璃调试工坊入口仅在液态玻璃主题下显示，默认主题隐藏
+    val glassStudioVisible = AllSettings.glassTheme.state == GlassTheme.LIQUID_GLASS
+    LaunchedEffect(glassStudioVisible) {
+        // 正停留在工坊页时切回默认主题：自动回到外观页，避免卡在已隐藏入口的页面
+        if (!glassStudioVisible &&
+            key.backStack.lastOrNull() is NormalNavKey.Settings.GlassStudio
+        ) {
+            key.backStack.clearWith(NormalNavKey.Settings.Appearance)
+        }
+    }
+
     BaseScreen(
         screenKey = key,
         currentKey = backStackViewModel.mainScreen.currentKey
@@ -94,6 +107,7 @@ fun SettingsScreen(
             TabMenu(
                 modifier = Modifier.fillMaxHeight(),
                 isVisible = isVisible,
+                glassStudioVisible = glassStudioVisible,
                 settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
                 navigateTo = { settingKey ->
                     key.backStack.navigateOnce(settingKey)
@@ -125,8 +139,7 @@ private val settingItems = listOf(
     CategoryItem(NormalNavKey.Settings.Gamepad, { CategoryIcon(R.drawable.ic_sports_esports_outlined, R.string.settings_tab_gamepad) }, R.string.settings_tab_gamepad),
     CategoryItem(NormalNavKey.Settings.Launcher, { CategoryIcon(R.drawable.ic_setting_launcher, R.string.settings_tab_launcher) }, R.string.settings_tab_launcher),
     CategoryItem(NormalNavKey.Settings.JavaManager, { CategoryIcon(R.drawable.ic_java, R.string.settings_tab_java_manage) }, R.string.settings_tab_java_manage, division = true),
-    CategoryItem(NormalNavKey.Settings.ControlManager, { CategoryIcon(R.drawable.ic_videogame_asset_outlined, R.string.settings_tab_control_manage) }, R.string.settings_tab_control_manage),
-    CategoryItem(NormalNavKey.Settings.Ai, { CategoryIcon(R.drawable.ic_auto_awesome, R.string.xzlc_settings_ai_title) }, R.string.xzlc_settings_ai_title, division = true),
+    CategoryItem(NormalNavKey.Settings.ControlManager, { CategoryIcon(R.drawable.ic_videogame_asset_outlined, R.string.settings_tab_control_manage) }, R.string.settings_tab_control_manage, division = true),
     CategoryItem(NormalNavKey.Settings.AboutInfo, { CategoryIcon(R.drawable.ic_info_outlined, R.string.settings_tab_info_about) }, R.string.settings_tab_info_about)
 )
 
@@ -134,6 +147,7 @@ private val settingItems = listOf(
 private fun TabMenu(
     modifier: Modifier = Modifier,
     isVisible: Boolean,
+    glassStudioVisible: Boolean,
     settingsScreenKey: TitledNavKey?,
     navigateTo: (TitledNavKey) -> Unit
 ) {
@@ -155,6 +169,10 @@ private fun TabMenu(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         settingItems.forEach { item ->
+            // 默认主题下隐藏玻璃调试工坊入口（页面与功能本身保留）
+            if (item.key is NormalNavKey.Settings.GlassStudio && !glassStudioVisible) {
+                return@forEach
+            }
             if (item.division) {
                 HorizontalDivider(
                     modifier = Modifier
@@ -262,9 +280,6 @@ private fun NavigationUI(
                 }
                 entry<NormalNavKey.Settings.ControlManager> {
                     ControlManageScreen(key, settingsScreenKey, mainScreenKey, eventViewModel, submitError)
-                }
-                entry<NormalNavKey.Settings.Ai> {
-                    AiProviderSettingsScreen(key, settingsScreenKey, mainScreenKey)
                 }
                 entry<NormalNavKey.Settings.AboutInfo> {
                     AboutInfoScreen(

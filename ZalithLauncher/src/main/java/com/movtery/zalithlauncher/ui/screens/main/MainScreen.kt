@@ -80,10 +80,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.ai.tools.AiNavigationBridge
-import com.movtery.zalithlauncher.ui.screens.content.ai.AiChatScreen
-import com.movtery.zalithlauncher.ui.components.ForkBadge
-import com.movtery.zalithlauncher.ui.components.ForkNoticeDialogIfNeeded
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.version.installed.Version
@@ -95,6 +91,7 @@ import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
+import com.movtery.zalithlauncher.ui.components.ForkNoticeDialogIfNeeded
 import com.movtery.zalithlauncher.ui.components.TextRailItem
 import com.movtery.zalithlauncher.ui.guide.sendStartGuideOnce
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
@@ -180,27 +177,6 @@ fun MainScreen(
 
     ForkNoticeDialogIfNeeded()
 
-    LaunchedEffect(Unit) {
-        AiNavigationBridge.requests.collect { screen ->
-            val key: TitledNavKey? = when (screen) {
-                "home" -> NormalNavKey.LauncherMain
-                "versions" -> NormalNavKey.VersionsManager
-                "settings" -> NestedNavKey.Settings()
-                "download" -> NestedNavKey.Download()
-                "download_game" -> NestedNavKey.DownloadGame()
-                "download_modpack" -> NestedNavKey.DownloadModPack()
-                "download_mod" -> NestedNavKey.DownloadMod()
-                "accounts" -> NormalNavKey.AccountManager()
-                "java" -> NormalNavKey.Settings.JavaManager
-                "controls" -> NormalNavKey.Settings.Control
-                "about" -> NormalNavKey.Settings.AboutInfo
-                "ai" -> NormalNavKey.AiChat
-                else -> null
-            }
-            if (key != null) screenBackStackModel.mainScreen.navigateTo(key)
-        }
-    }
-
     // Page base is not a card: never run an extra full-screen refraction pass.
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxSize(),
@@ -225,9 +201,6 @@ fun MainScreen(
                     screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
                 },
                 toMainScreen = toMainScreen,
-                toAiChat = {
-                    screenBackStackModel.mainScreen.navigateTo(NormalNavKey.AiChat)
-                },
                 toSettingsScreen = {
                     screenBackStackModel.mainScreen.removeAndNavigateTo(
                         removes = screenBackStackModel.clearBeforeNavKeys,
@@ -300,7 +273,6 @@ private fun <E: TitledNavKey> TopBar(
     contentColor: Color,
     onScreenBack: () -> Unit,
     toMainScreen: () -> Unit,
-    toAiChat: () -> Unit,
     toSettingsScreen: () -> Unit,
     toDownloadScreen: () -> Unit,
     toMultiplayerScreen: () -> Unit,
@@ -312,7 +284,6 @@ private fun <E: TitledNavKey> TopBar(
     val inMultiplayerScreen = mainScreenKey is NormalNavKey.Multiplayer
     val inDownloadScreen = mainScreenKey is NestedNavKey.Download
     val inSettingsScreen = mainScreenKey is NestedNavKey.Settings
-    val inAiScreen = mainScreenKey is NormalNavKey.AiChat
 
     CompositionLocalProvider(
         LocalContentColor provides contentColor,
@@ -403,8 +374,6 @@ private fun <E: TitledNavKey> TopBar(
                                 maxLines = maxLines,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            ForkBadge()
                         }
                     } else {
                         FestivalTitleText(
@@ -465,16 +434,6 @@ private fun <E: TitledNavKey> TopBar(
                             contentDescription = stringResource(R.string.main_task_menu)
                         )
                     }
-                }
-
-                IconButton(
-                    onClick = toAiChat
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_auto_awesome),
-                        contentDescription = stringResource(R.string.xzlc_ai_icon_desc),
-                        tint = if (inAiScreen) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                    )
                 }
 
                 IconButton(
@@ -621,20 +580,6 @@ private fun NavigationUI(
                         },
                         startGuideOnce = { keys ->
                             eventViewModel.sendStartGuideOnce(keys)
-                        }
-                    )
-                }
-                entry<NormalNavKey.AiChat> {
-                    AiChatScreen(
-                        onOpenSettings = {
-                            screenBackStackModel.settingsScreen.backStack.clearWith(NormalNavKey.Settings.Ai)
-                            screenBackStackModel.mainScreen.removeAndNavigateTo(
-                                removes = screenBackStackModel.clearBeforeNavKeys,
-                                screenKey = screenBackStackModel.settingsScreen
-                            )
-                        },
-                        onBack = {
-                            screenBackStackModel.mainScreen.backStack.removeLastOrNull()
                         }
                     )
                 }

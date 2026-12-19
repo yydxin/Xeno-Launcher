@@ -114,6 +114,7 @@ fun GameMenuSubscreen(
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
     onOpenNoteWeaver: () -> Unit,
+    onOpenDangoMusic: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -200,6 +201,7 @@ fun GameMenuSubscreen(
                 onForceClose = onForceClose,
                 onSwitchLog = onSwitchLog,
                 onOpenNoteWeaver = onOpenNoteWeaver,
+                onOpenDangoMusic = onOpenDangoMusic,
                 enableTerracotta = enableTerracotta,
                 onOpenTerracottaMenu = onOpenTerracottaMenu,
                 onRefreshWindowSize = onRefreshWindowSize,
@@ -214,6 +216,7 @@ private fun GameActionContent(
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
     onOpenNoteWeaver: () -> Unit,
+    onOpenDangoMusic: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -275,6 +278,17 @@ private fun GameActionContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = "NoteWeaver",
                 onClick = onOpenNoteWeaver,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+
+        //Dango Music 音乐播放器（网易云/QQ音乐/酷狗，见设置-关于中的署名）
+        item {
+            MenuTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = "Dango Music",
+                onClick = onOpenDangoMusic,
                 color = color,
                 contentColor = contentColor,
             )

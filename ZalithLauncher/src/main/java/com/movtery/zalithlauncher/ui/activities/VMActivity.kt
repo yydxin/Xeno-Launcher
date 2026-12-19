@@ -106,7 +106,6 @@ import com.movtery.zalithlauncher.game.launch.GameLauncher
 import com.movtery.zalithlauncher.game.launch.GameService
 import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
-import com.movtery.zalithlauncher.ai.log.LaunchRecordStore
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.Launcher
 import com.movtery.zalithlauncher.game.launch.handler.AbstractHandler
@@ -118,6 +117,10 @@ import com.movtery.zalithlauncher.game.plugin.PluginLoader
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.music.DangoMusicOverlay
+import com.movtery.zalithlauncher.music.DangoMusicUiState
+import com.movtery.zalithlauncher.music.MusicPlayerController
+import com.movtery.zalithlauncher.music.MusicSongCard
 import com.movtery.zalithlauncher.note_weaver.ui.NoteWeaverPanel
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.GameUiSettings
@@ -266,7 +269,6 @@ class VMViewModel : ViewModel() {
                     activity = activity,
                     config = config,
                     onExit = { code, isSignal ->
-                        LaunchRecordStore.recordExit(code)
                         if (code == 0) {
                             val finishedCount = MiscSettings.finishedGame.getValue()
                             if (finishedCount < Int.MAX_VALUE)  {
@@ -543,6 +545,10 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                     is EventViewModel.Event.Game.OpenNoteWeaver -> {
                         noteWeaverViewModel.openPlayer()
                     }
+                    is EventViewModel.Event.Game.OpenDangoMusic -> {
+                        MusicPlayerController.init(this@VMActivity)
+                        DangoMusicUiState.open = true
+                    }
                     is EventViewModel.Event.Game.SwitchIme -> {
                         vmViewModel.textInputMode = event.mode ?: vmViewModel.textInputMode.switch()
                     }
@@ -633,6 +639,25 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                 }
 
                 NoteWeaverPanel(viewModel = noteWeaverViewModel)
+
+                //Dango Music 音乐播放器悬浮窗（游戏菜单 NoteWeaver 下方入口）
+                DangoMusicOverlay()
+
+                //Song card / 灵动岛：悬浮窗关闭且正在播放时顶部居中显示
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    MusicSongCard(
+                        panelOpen = DangoMusicUiState.open ||
+                            noteWeaverViewModel.operation != NoteWeaverOperation.None,
+                        onOpenPlayer = {
+                            MusicPlayerController.init(this@VMActivity)
+                            DangoMusicUiState.open = true
+                        },
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
             }
         }
 
@@ -936,7 +961,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val layout = vmViewModel.currentLayout ?: return super.dispatchKeyEvent(event)
-        if (noteWeaverViewModel.operation != NoteWeaverOperation.None || !vmViewModel.keyHandle) {
+        if (noteWeaverViewModel.operation != NoteWeaverOperation.None || DangoMusicUiState.open || !vmViewModel.keyHandle) {
             return super.dispatchKeyEvent(event)
         }
 

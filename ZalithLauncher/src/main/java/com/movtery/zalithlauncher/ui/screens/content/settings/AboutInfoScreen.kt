@@ -144,6 +144,24 @@ fun AboutInfoScreen(
                                 Text(text = stringResource(R.string.xzlc_about_mg_license))
                             }
                         }
+                        Text(
+                            text = stringResource(R.string.xzlc_about_dango_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.xzlc_about_dango_text),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = stringResource(R.string.xzlc_about_dango_license),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { openLink("https://github.com/Sorihiko/DangoMusic") }) {
+                                Text(text = stringResource(R.string.xzlc_about_dango_source))
+                            }
+                        }
                     }
                 }
             }

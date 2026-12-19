@@ -122,9 +122,11 @@ object RayTracingSupport {
         }.getOrNull()
 
         val capabilities = runCatching {
+            // 上游 2.9.3 起 checkCapabilities 改为 (useCustomDriver, driver, cacheDir)；
+            // 光追检测仍使用系统 Vulkan 驱动
             VulkanChecker.checkCapabilities(
-                driverPath = null,
-                nativeDir = null,
+                useCustomDriver = false,
+                driver = null,
                 cacheDir = null
             )
         }.onFailure { e ->

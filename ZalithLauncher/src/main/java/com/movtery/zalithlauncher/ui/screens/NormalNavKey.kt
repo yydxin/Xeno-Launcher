@@ -64,11 +64,6 @@ sealed interface NormalNavKey : TitledNavKey {
         @Contextual override val title: AndroidStringText = androidText(R.string.terracotta_terracotta)
     }
 
-    /** AI 助手聊天屏幕 */
-    @Serializable data object AiChat : NormalNavKey {
-        @Contextual override val title: AndroidStringText = androidText(R.string.xzlc_ai_icon_desc)
-    }
-
     /** 查看日志屏幕 */
     @Serializable data class LogView(
         val logPath: String
@@ -121,10 +116,6 @@ sealed interface NormalNavKey : TitledNavKey {
         /** 控制管理屏幕 */
         @Serializable data object ControlManager : Settings {
             @Contextual override val title: AndroidStringText = androidText(R.string.settings_tab_control_manage)
-        }
-        /** AI 服务设置屏幕 */
-        @Serializable data object Ai : Settings {
-            @Contextual override val title: AndroidStringText = androidText(R.string.xzlc_settings_ai_title)
         }
         /** 关于屏幕 */
         @Serializable data object AboutInfo : Settings {

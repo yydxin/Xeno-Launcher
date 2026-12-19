@@ -56,3 +56,30 @@ fun JsonObject.safeGetMember(memberName: String): String {
  * 快速解析为JsonObject
  */
 fun String.parseToJson(): JsonObject = JsonParser.parseString(this).asJsonObject
+/**
+ * Gson 安全读取工具：字段缺失、为 `null` 或类型不符时返回 null，
+ * 避免直接 `getAsJsonObject`/`asJsonObject` 在异常响应上抛 ClassCastException。
+ * （原位于已移除的 AI 模块，更新检查仍依赖，故迁至此处。）
+ */
+fun JsonObject.objOrNull(key: String): JsonObject? =
+    get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
+fun JsonObject.arrOrNull(key: String): JsonArray? =
+    get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+
+fun JsonObject.strOrNull(key: String): String? =
+    get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+fun JsonObject.longOrNull(key: String): Long? =
+    get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong
+
+fun JsonObject.intOrNull(key: String): Int? = longOrNull(key)?.toInt()
+
+fun com.google.gson.JsonElement?.objOrNull(): JsonObject? =
+    this?.takeIf { it.isJsonObject }?.asJsonObject
+
+fun parseJsonObjectOrNull(text: String?): JsonObject? {
+    if (text.isNullOrBlank()) return null
+    return runCatching { JsonParser.parseString(text) }.getOrNull()
+        ?.takeIf { it.isJsonObject }?.asJsonObject
+}

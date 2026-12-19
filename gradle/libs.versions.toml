@@ -18,6 +18,7 @@ desugarJdkLibs = "2.1.5"
 editorBom = "0.24.7"
 fishnet = "1.1.0"
 gson = "2.15.0"
+zxing = "3.5.3"
 jetbrainsAnnotations = "26.1.0"
 kotlin = "2.4.21"
 kspPlugin = "2.3.12"
@@ -26,7 +27,7 @@ kotlinxCoroutinesAndroid = "1.11.0"
 ktor = "3.6.2"
 lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
-composeBom = "2026.11.01"
+composeBom = "2026.09.00"
 lunarcalendar = "4.0.7"
 material = "1.14.0"
 material3 = "1.5.0"
@@ -106,6 +107,7 @@ commons-compress = { module = "org.apache.commons:commons-compress", version.ref
 commons-codec = { module = "commons-codec:commons-codec", version.ref = "commonsCodec" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesAndroid" }

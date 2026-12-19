@@ -14,8 +14,10 @@ XenoLauncher（包名 `io.github.yydxin.xenolauncher`）是基于 **ZalithLaunch
 ## 本项目修改概述
 
 - 品牌：应用名、包名、图标、更新服务改为 XenoLauncher 独立维护；Kotlin 命名空间保留 `com.movtery.zalithlauncher` 以尊重上游结构。
-- 新增：AI 助手（服务商配置、Keystore 加密、流式对话、思考过程、工具调用、日志诊断、模组翻译）。
+- 移除：AI 助手功能（1.0.5 起删除对话/设置入口、服务商配置与工具调用等全部 AI 代码；带 AI 的 1.0.4 保留在 `backup/ai-1.0.4` 分支）。
+- 新增：液态玻璃界面与玻璃调试工坊。
 - 新增：MobileGlues 渲染器与设置页。
+- 新增：Dango Music 音乐播放器，移植自 DangoMusic（https://github.com/Sorihiko/DangoMusic，作者 Sorihiko，GPL-3.0）v1.8.0 音乐核心；移植代码保留原版权与许可证声明，未包含 3D 世界歌词与一起听歌功能。
 - 新增：整合包来源记录、增量更新、备份/回滚与更新记录。
 - 新增：自有 GitHub Releases 更新检查、SHA-256/签名校验。
 - 调整：移除启动器上游更新接口调用；保留上游署名链接。

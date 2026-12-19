@@ -531,6 +531,8 @@ dependencies {
     //Utils
     implementation(libs.bytehook)
     implementation(libs.gson)
+    //Dango Music 扫码登录二维码生成
+    implementation(libs.zxing.core)
     implementation(libs.jetbrains.annotations)
     implementation(libs.commons.io)
     implementation(libs.commons.codec)
