@@ -290,10 +290,13 @@ internal class KugouCatalog(
         val account = NativeAccounts.get(MusicSource.KUGOU)
         if (ref.kind == "personal" && account?.userId != ref.owner)
             throw SourceAccessException("Log in to Kugou to read your playlists.")
+        // 非排行榜歌单需要登录态；未登录直接提示，避免 account!! 强解包闪退
+        if (ref.kind != "rank" && account == null)
+            throw SourceAccessException("Log in to Kugou to read this playlist.")
         fun page(number: Int): JsonObject = if (ref.kind == "rank") call("/ocean/v6/rank/song",
             mapOf("rankid" to ref.native.toString(),"page" to number.toString(),"pagesize" to "50"),null,null)
         else call("/cloudlist.service/v4/get_list_all_file",mapOf("plat" to "1"),JsonObject().apply {
-            addProperty("userid",account!!.userId.toLong()); addProperty("token",account.token); addProperty("listid",ref.native)
+            addProperty("userid",account!!.userId.toLongOrNull() ?: 0L); addProperty("token",account.token); addProperty("listid",ref.native)
             addProperty("area_code",1); addProperty("show_relate_goods",0); addProperty("allplatform",1); addProperty("show_cover",1)
             addProperty("type",0); addProperty("page",number); addProperty("pagesize",50)
         },account)

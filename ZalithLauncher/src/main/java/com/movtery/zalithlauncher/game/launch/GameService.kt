@@ -25,16 +25,20 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
-import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.notification.NOTIFICATION_ID_GAME_SERVICE
-import com.movtery.zalithlauncher.notification.NotificationChannelData
+import com.movtery.zalithlauncher.notification.DownloadLiveUpdate
 import com.movtery.zalithlauncher.ui.activities.VMActivity
 import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "GameService"
 
 class GameService : Service() {
+    companion object {
+        const val EXTRA_GAME_VERSION = "extra_game_version"
+        private const val PREFS = "game_live_update"
+        private const val KEY_VERSION = "game_version_label"
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -44,18 +48,26 @@ class GameService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 记录游戏版本号，胶囊显示用；服务重建时也能恢复
+        intent?.getStringExtra(EXTRA_GAME_VERSION)?.takeIf { it.isNotBlank() }?.let { label ->
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_VERSION, label).apply()
+        }
         //确保服务处于前台
         startForegroundNotification()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        // 游戏结束/被杀：通知随前台服务停止消失，并主动取消确保不残留
+        runCatching {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm?.cancel(NOTIFICATION_ID_GAME_SERVICE)
+        }
         super.onDestroy()
         com.movtery.zalithlauncher.ui.glass.notifyGlassGameState(this)
     }
 
     private fun startForegroundNotification() {
-        val data = NotificationChannelData.GAME_SERVICE_CHANNEL
 
         //通知点击返回游戏界面（若游戏已退出则安全结束，不会崩溃）
         val contentIntent = PendingIntent.getActivity(
@@ -67,16 +79,12 @@ class GameService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification: Notification = NotificationCompat.Builder(this, data.channelId)
-            .setContentTitle(getString(R.string.notification_game_running_name))
-            .setContentText(getString(R.string.notification_game_running_summary))
-            .setContentIntent(contentIntent)
-            .setOngoing(true)
-            .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .build()
+        // 实况胶囊：版本号 + “游戏在后台运行中”（Live Updates/小米焦点通知，降级普通通知）
+        val versionLabel = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString(KEY_VERSION, null)
+        val notification: Notification = DownloadLiveUpdate.gameRunningNotification(
+            this, versionLabel, contentIntent
+        )
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

@@ -40,11 +40,13 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
+import com.movtery.zalithlauncher.notification.DownloadLiveUpdate
 import com.movtery.zalithlauncher.path.IMAGE_LOADER_CLIENT
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.loadAllSettings
 import com.movtery.zalithlauncher.ui.activities.showFatalError
 import com.movtery.zalithlauncher.ui.activities.showLauncherCrash
+import com.movtery.zalithlauncher.utils.CrashLog
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.TLSSecurity
@@ -62,6 +64,8 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     }
 
     override fun onCreate() {
+        // 崩溃日志捕获最先装（主进程与游戏进程都执行），记录后走原有流程
+        CrashLog.install(this)
         runCatching {
             GlobalContext = this@ZLApplication
             TLSSecurity.install()
@@ -78,8 +82,12 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
 
         //初始化任务保活控制器，需在任何任务开始前完成初始化
         TaskKeepAlive.initialize(this)
+        // 下载/安装进度实况通知（Android 16 Live Updates / 小米焦点通知）
+        DownloadLiveUpdate.initialize(this)
 
-        Thread.setDefaultUncaughtExceptionHandler { _, th ->
+        Thread.setDefaultUncaughtExceptionHandler { thread, th ->
+            // 先落盘崩溃日志（含音乐面包屑），再走原有崩溃流程
+            CrashLog.recordCrash(thread, th, fatal = true)
             //停止所有任务
             TaskSystem.stopAll()
 
@@ -113,6 +121,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     }
 
     private fun onLaunchFailed(launchTh: Throwable) {
+        CrashLog.recordCrash(Thread.currentThread(), launchTh, fatal = true)
         val crashReport = PathManager.getLauncherCrashFile(this)
         writeCrashFile(
             file = crashReport,

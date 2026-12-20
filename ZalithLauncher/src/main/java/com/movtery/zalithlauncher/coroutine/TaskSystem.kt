@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.coroutine
 
 import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
+import com.movtery.zalithlauncher.notification.DownloadLiveUpdate
 import com.movtery.zalithlauncher.utils.network.isInterruptedIOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -53,8 +54,10 @@ object TaskSystem {
                 task.updateStage(TaskStage.RUNNING)
                 task.task(this@launch, task)
                 task.updateStage(TaskStage.COMPLETED)
+                DownloadLiveUpdate.onTaskFinished(task, success = true, error = null)
             } catch (th: Throwable) {
                 if (th is CancellationException || th.isInterruptedIOException()) return@launch
+                DownloadLiveUpdate.onTaskFinished(task, success = false, error = th)
                 task.onError(th)
             } finally {
                 task.onFinally()

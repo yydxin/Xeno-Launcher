@@ -94,11 +94,14 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.utils.CrashLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import me.sorihiko.dango.music.AudioQuality
 import me.sorihiko.dango.music.BodianLogin
 import me.sorihiko.dango.music.ExtraSourcePrefs
@@ -175,14 +178,21 @@ internal fun sourceIcon(source: MusicSource): Int = when (source) {
  * 切音源/切页面时旧协程被取消后若把取消当失败写回状态，
  * 会与新音源的 UI 状态竞态，是切音源小概率闪退的来源之一。
  */
+// 全局并发上限：切页取消不了正在阻塞的网络/分页加载，快速连点会叠加
+// 多份首页/账号/歌单加载抢内存，是不稳定闪退的主因之一。最多同时跑 2 份，
+// 其余排队等待（排队中被取消则直接放弃，不再启动新加载）。
+private val musicLoadSemaphore = Semaphore(2)
+
 internal suspend fun <T> ioCatching(block: () -> T): Result<T> =
-    withContext(Dispatchers.IO) {
-        try {
-            Result.success(block())
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Throwable) {
-            Result.failure(error)
+    musicLoadSemaphore.withPermit {
+        withContext(Dispatchers.IO) {
+            try {
+                Result.success(block())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                Result.failure(error)
+            }
         }
     }
 
@@ -200,6 +210,10 @@ fun MusicPanel(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { controller.init(context) }
 
     var page by remember { mutableStateOf(MusicPage.HOME) }
+    // 面包屑：记录切页（只记页面名与音源），崩溃日志里能看到崩前在哪个页面
+    LaunchedEffect(page, controller.source) {
+        CrashLog.breadcrumb("page=$page source=${controller.source.key}")
+    }
     var selectedPlaylist by remember { mutableStateOf<NeteasePlaylist?>(null) }
     var selectedArtistId by remember { mutableStateOf<String?>(null) }
     var showLogin by remember { mutableStateOf(false) }
@@ -300,6 +314,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                 accountVersion = accountVersion,
                 onLoginClick = openLogin,
                 onLogout = {
+                    CrashLog.breadcrumb("logout source=${source.key}")
                     when (source) {
                         MusicSource.NETEASE -> NeteaseApi.logout()
                         MusicSource.NAVIDROME -> FoliaSources.clearNavidrome()
@@ -405,6 +420,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
             source = source,
             onDismiss = { showConfig = false },
             onSuccess = {
+                CrashLog.breadcrumb("server config saved source=${source.key}")
                 showConfig = false
                 accountVersion++
             }
@@ -415,6 +431,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
             initialSource = source,
             onDismiss = { showLogin = false },
             onSuccess = {
+                CrashLog.breadcrumb("login success source=${source.key}")
                 showLogin = false
                 accountVersion++
             }
@@ -598,15 +615,15 @@ private fun PlaylistGridPage(
     loader: () -> List<NeteasePlaylist>,
     onOpen: (NeteasePlaylist) -> Unit
 ) {
-    var playlists by remember(source) { mutableStateOf<List<NeteasePlaylist>?>(null) }
-    var error by remember(source) { mutableStateOf<String?>(null) }
+    var playlists by remember(source, title) { mutableStateOf<List<NeteasePlaylist>?>(null) }
+    var error by remember(source, title) { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
 
-    LaunchedEffect(source, reloadKey) {
+    LaunchedEffect(source, title, reloadKey) {
         playlists = null
         error = null
         val result = ioCatching { loader() }
-        result.onSuccess { playlists = it }
+        result.onSuccess { playlists = it.take(500) }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -614,9 +631,9 @@ private fun PlaylistGridPage(
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         when {
-            error != null -> ErrorBox(error!!) { reloadKey++ }
+            error != null -> ErrorBox(error.orEmpty()) { reloadKey++ }
             playlists == null -> LoadingBox()
-            playlists!!.isEmpty() -> Text(
+            playlists.orEmpty().isEmpty() -> Text(
                 "暂无内容（可能需要先扫码登录）",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -626,7 +643,7 @@ private fun PlaylistGridPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                itemsIndexed(playlists!!, key = { index, playlist -> "$index-${playlist.id}" }) { _, playlist ->
+                itemsIndexed(playlists.orEmpty(), key = { index, playlist -> "$index-${playlist.id}" }) { _, playlist ->
                     PlaylistCard(playlist) { onOpen(playlist) }
                 }
             }
@@ -651,13 +668,18 @@ private fun MyPlaylistsPage(
         error = null
         val result = ioCatching {
                 val api = MusicSources.api(source)
-                api.playlists() to if (api.hasSavedAlbums) {
-                    runCatching { api.savedAlbums() }.getOrDefault(emptyList())
-                } else emptyList()
+                val lists = api.playlists()
+                // 酷狗收藏专辑就是云歌单里挑 album 的，从已拉列表拆分，
+                // 不再把整套分页跑第二遍（首页未完时点我的歌单最危险）
+                lists to when {
+                    !api.hasSavedAlbums -> emptyList()
+                    source == MusicSource.KUGOU -> lists.filter { it.album }
+                    else -> runCatching { api.savedAlbums() }.getOrDefault(emptyList())
+                }
             }
         result.onSuccess { (lists, albums) ->
-            playlists = lists
-            savedAlbums = albums
+            playlists = lists.take(500)
+            savedAlbums = albums.take(500)
         }.onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -665,9 +687,9 @@ private fun MyPlaylistsPage(
         Text("我的歌单", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         when {
-            error != null -> ErrorBox(error!!) { reloadKey++ }
+            error != null -> ErrorBox(error.orEmpty()) { reloadKey++ }
             playlists == null -> LoadingBox()
-            playlists!!.isEmpty() && savedAlbums.isEmpty() -> Column {
+            playlists.orEmpty().isEmpty() && savedAlbums.isEmpty() -> Column {
                 Text("还没有歌单，先扫码登录后这里会显示你的歌单和收藏专辑。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
@@ -679,7 +701,7 @@ private fun MyPlaylistsPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                itemsIndexed(playlists!!, key = { index, playlist -> "pl-$index-${playlist.id}" }) { _, playlist ->
+                itemsIndexed(playlists.orEmpty(), key = { index, playlist -> "pl-$index-${playlist.id}" }) { _, playlist ->
                     PlaylistCard(playlist) { onOpen(playlist) }
                 }
                 itemsIndexed(savedAlbums, key = { index, album -> "al-$index-${album.id}" }) { _, album ->
@@ -747,7 +769,7 @@ private fun PlaylistDetailPage(
         tracks = null
         error = null
         val result = ioCatching { MusicSources.api(source).playlistTracks(playlist.id) }
-        result.onSuccess { tracks = it }
+        result.onSuccess { tracks = it.take(2000) }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -789,12 +811,12 @@ private fun PlaylistDetailPage(
         }
         Spacer(Modifier.height(10.dp))
         when {
-            error != null -> ErrorBox(error!!) { reloadKey++ }
+            error != null -> ErrorBox(error.orEmpty()) { reloadKey++ }
             tracks == null -> LoadingBox("正在加载歌曲…")
-            tracks!!.isEmpty() -> Text("歌单里没有歌曲", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            tracks.orEmpty().isEmpty() -> Text("歌单里没有歌曲", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> TrackList(
-                tracks = tracks!!,
-                onPlay = { index -> controller.playQueue(tracks!!, index) },
+                tracks = tracks.orEmpty(),
+                onPlay = { index -> controller.playQueue(tracks.orEmpty(), index) },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick
             )
@@ -810,20 +832,26 @@ private fun SearchPage(
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember(source) { mutableStateOf<List<NeteaseTrack>?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var searching by remember(source) { mutableStateOf(false) }
+    var error by remember(source) { mutableStateOf<String?>(null) }
+    var searchGeneration by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val controller = MusicPlayerController
 
     fun doSearch() {
         val keyword = query.trim()
         if (keyword.isEmpty() || searching) return
+        // 捕获音源与代次：切音源后旧搜索结果绝不写回新音源页面
+        val searchSource = source
+        CrashLog.breadcrumb("search source=${searchSource.key}")
+        val generation = ++searchGeneration
         searching = true
         error = null
         scope.launch {
-            val result = ioCatching { MusicSources.api(source).search(keyword) }
+            val result = ioCatching { MusicSources.api(searchSource).search(keyword) }
+            if (generation != searchGeneration || searchSource != source) return@launch
             searching = false
-            result.onSuccess { results = it }
+            result.onSuccess { results = it.take(500) }
                 .onFailure { error = "搜索失败：${it.message ?: it.javaClass.simpleName}" }
         }
     }
@@ -849,15 +877,15 @@ private fun SearchPage(
         Spacer(Modifier.height(12.dp))
         when {
             searching -> LoadingBox("搜索中…")
-            error != null -> ErrorBox(error!!) { doSearch() }
+            error != null -> ErrorBox(error.orEmpty()) { doSearch() }
             results == null -> Text(
                 "输入关键词后点搜索，点歌曲即可播放。",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            results!!.isEmpty() -> Text("没有搜到相关歌曲", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            results.orEmpty().isEmpty() -> Text("没有搜到相关歌曲", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> TrackList(
-                tracks = results!!,
-                onPlay = { index -> controller.playQueue(results!!, index) },
+                tracks = results.orEmpty(),
+                onPlay = { index -> controller.playQueue(results.orEmpty(), index) },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick
             )
@@ -902,10 +930,10 @@ private fun ArtistPage(
             Text("歌手", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         when {
-            error != null -> ErrorBox(error!!) { reloadKey++ }
+            error != null -> ErrorBox(error.orEmpty()) { reloadKey++ }
             artist == null -> LoadingBox()
             else -> {
-                val info = artist!!
+                val info = artist ?: return@Column
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1404,21 +1432,29 @@ internal fun MusicLoginDialog(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(loginSource, refreshKey) {
+        // 捕获启动时的音源：旧 effect 的 finally 只取消自己的会话，
+        // 不误杀切换/刷新后新启动的登录会话
+        val effectSource = loginSource
         state = NeteaseLogin.State.LOADING
         qrBytes = null
         liteBytes = null
         message = ""
         saveMessage = null
-        when (loginSource) {
-            MusicSource.NETEASE -> NeteaseLogin.start()
-            MusicSource.QISHUI -> QishuiLogin.start()
-            MusicSource.BODIAN -> BodianLogin.start()
-            else -> NativeLogin.start(loginSource)
+        runCatching {
+            when (effectSource) {
+                MusicSource.NETEASE -> NeteaseLogin.start()
+                MusicSource.QISHUI -> QishuiLogin.start()
+                MusicSource.BODIAN -> BodianLogin.start()
+                else -> NativeLogin.start(effectSource)
+            }
+        }.onFailure {
+            state = NeteaseLogin.State.ERROR
+            message = "登录启动失败，请刷新重试"
         }
         try {
             while (true) {
                 delay(500)
-                when (loginSource) {
+                when (effectSource) {
                     MusicSource.NETEASE -> {
                         state = NeteaseLogin.state
                         qrBytes = NeteaseLogin.qrImage
@@ -1448,11 +1484,13 @@ internal fun MusicLoginDialog(
             }
         } finally {
             if (state != NeteaseLogin.State.SUCCESS) {
-                when (loginSource) {
-                    MusicSource.NETEASE -> NeteaseLogin.cancel()
-                    MusicSource.QISHUI -> QishuiLogin.cancel()
-                    MusicSource.BODIAN -> BodianLogin.cancel()
-                    else -> NativeLogin.cancel()
+                runCatching {
+                    when (effectSource) {
+                        MusicSource.NETEASE -> NeteaseLogin.cancel()
+                        MusicSource.QISHUI -> QishuiLogin.cancel()
+                        MusicSource.BODIAN -> BodianLogin.cancel()
+                        else -> NativeLogin.cancel()
+                    }
                 }
             }
         }
@@ -1659,11 +1697,31 @@ private fun saveQrToGallery(context: android.content.Context, bytes: ByteArray, 
 private fun MusicSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val controller = MusicPlayerController
+    var exportResult by remember { mutableStateOf<String?>(null) }
+    val latestCrash = remember { CrashLog.latestCrashTime(context) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("播放器设置") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("灵动岛显示", fontSize = 14.sp)
+                        Text(
+                            "关闭后游戏界面不再显示音乐悬浮窗，后台继续播放",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = controller.islandEnabled,
+                        onCheckedChange = { controller.setIslandEnabled(context, it) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -1679,6 +1737,45 @@ private fun MusicSettingsDialog(onDismiss: () -> Unit) {
                     Switch(
                         checked = controller.islandLyricsEnabled,
                         onCheckedChange = { controller.setIslandLyricsEnabled(context, it) }
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+                Text("崩溃日志", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (latestCrash != null) {
+                        val time = java.text.SimpleDateFormat(
+                            "yyyy-MM-dd HH:mm:ss", java.util.Locale.US
+                        ).format(java.util.Date(latestCrash))
+                        "最近一次崩溃：$time。导出后把文件发给开发者定位闪退原因。"
+                    } else {
+                        "暂无崩溃日志。闪退后重新打开播放器，在这里导出日志发给开发者。"
+                    },
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.Button(
+                    onClick = {
+                        val path = CrashLog.export(context)
+                        exportResult = if (path != null) {
+                            "已保存到 $path，请把这个文件发给开发者"
+                        } else if (CrashLog.hasLogs(context)) {
+                            "导出失败，请重试"
+                        } else {
+                            "暂无崩溃日志可导出"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("导出崩溃日志") }
+                exportResult?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        it,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }

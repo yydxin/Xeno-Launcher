@@ -546,7 +546,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                         noteWeaverViewModel.openPlayer()
                     }
                     is EventViewModel.Event.Game.OpenDangoMusic -> {
-                        MusicPlayerController.init(this@VMActivity)
+                        runCatching { MusicPlayerController.init(this@VMActivity) }
                         DangoMusicUiState.open = true
                     }
                     is EventViewModel.Event.Game.SwitchIme -> {
@@ -652,7 +652,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                         panelOpen = DangoMusicUiState.open ||
                             noteWeaverViewModel.operation != NoteWeaverOperation.None,
                         onOpenPlayer = {
-                            MusicPlayerController.init(this@VMActivity)
+                            runCatching { MusicPlayerController.init(this@VMActivity) }
                             DangoMusicUiState.open = true
                         },
                         modifier = Modifier.padding(top = 10.dp)
@@ -939,6 +939,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     override fun onDestroy() {
+        // 退出游戏释放音乐播放器，避免静态单例残留旧 ExoPlayer/队列/悬浮窗状态
+        runCatching { MusicPlayerController.shutdown() }
+        DangoMusicUiState.open = false
         cancelPendingSurfaceLaunch()
         availableSurfaceTexture = null
         surfaceGeneration++
@@ -1332,7 +1335,13 @@ fun runGame(
     version: Version,
     account: Account,
 ) {
-    startGameService(context)
+    val mcVersion = version.getVersionInfo()?.minecraftVersion
+    val versionLabel = when {
+        mcVersion.isNullOrBlank() -> version.getVersionName()
+        mcVersion == version.getVersionName() -> mcVersion
+        else -> "$mcVersion（${version.getVersionName()}）"
+    }
+    startGameService(context, versionLabel)
     val intent = Intent(context, VMActivity::class.java).apply {
         putExtra(INTENT_RUN_GAME, true)
         putExtra(INTENT_GAME_CONFIG, LaunchConfig(version, account))
@@ -1374,9 +1383,11 @@ fun runJar(
     context.startActivity(intent)
 }
 
-private fun startGameService(context: Context) {
+private fun startGameService(context: Context, versionLabel: String? = null) {
     runCatching {
         //应用处于后台等受限状态时系统会拒绝启动，此时无需保活，忽略即可
-        context.startService(Intent(context, GameService::class.java))
+        context.startService(Intent(context, GameService::class.java).apply {
+            versionLabel?.let { putExtra(GameService.EXTRA_GAME_VERSION, it) }
+        })
     }
 }

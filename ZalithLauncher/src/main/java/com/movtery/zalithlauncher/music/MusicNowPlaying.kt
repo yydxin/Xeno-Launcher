@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -66,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.utils.CrashLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +87,9 @@ internal fun MusicNowPlayingPage(
     val controller = MusicPlayerController
     val track = controller.currentTrack
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        CrashLog.breadcrumb("open now playing lyrics=${controller.lyrics?.lines?.size ?: -1}")
+    }
 
     if (track == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -166,14 +175,25 @@ internal fun MusicNowPlayingPage(
                     )
                 }
             } else {
-                val currentIndex = lyrics.indexAt(controller.positionMs)
+                // derivedStateOf 隔离 30fps 进度更新：只有当前行变化时才重组列表，
+                // 长时间游戏后内存紧张时打开歌词页不再整页高频重组
+                val currentIndex by remember(lyrics) {
+                    derivedStateOf { lyrics.indexAt(controller.positionMs) }
+                }
                 val listState = rememberLazyListState()
+                var firstScrollDone by remember(lyrics) { mutableStateOf(false) }
                 LaunchedEffect(currentIndex, lyrics.lines.size) {
                     if (currentIndex >= 0 && lyrics.lines.isNotEmpty()) {
+                        val target = (currentIndex - 3).coerceIn(0, lyrics.lines.lastIndex)
                         runCatching {
-                            listState.animateScrollToItem(
-                                index = (currentIndex - 3).coerceIn(0, lyrics.lines.lastIndex)
-                            )
+                            if (!firstScrollDone) {
+                                // 首次打开瞬时定位：播了很久时动画滚过上百行会
+                                // 逐行组合造成内存峰值，是长时间游戏后开歌词页闪退的嫌疑点
+                                listState.scrollToItem(target)
+                                firstScrollDone = true
+                            } else {
+                                listState.animateScrollToItem(target)
+                            }
                         }
                     }
                 }
@@ -182,7 +202,7 @@ internal fun MusicNowPlayingPage(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    itemsIndexed(lyrics.lines) { index, line ->
+                    itemsIndexed(lyrics.lines, key = { index, line -> "$index-${line.timeMs}" }) { index, line ->
                         val isCurrent = index == currentIndex
                         Column(
                             modifier = Modifier.fillMaxWidth()
@@ -190,16 +210,14 @@ internal fun MusicNowPlayingPage(
                                 .padding(vertical = 2.dp)
                         ) {
                             if (isCurrent) {
-                                // 逐字高亮：唱到哪个字亮哪个字
-                                Text(
-                                    text = karaokeText(
-                                        line = line,
-                                        nextLineTimeMs = lyrics.lines.getOrNull(index + 1)?.timeMs,
-                                        positionMs = controller.positionMs,
-                                        sungColor = MaterialTheme.colorScheme.primary,
-                                        unsungColor = MaterialTheme.colorScheme.onSurface
-                                            .copy(alpha = 0.45f)
-                                    ),
+                                // 逐字渐进点亮：字在演唱时间内从左到右慢慢亮满
+                                KaraokeLineText(
+                                    line = line,
+                                    nextLineTimeMs = lyrics.lines.getOrNull(index + 1)?.timeMs,
+                                    positionMs = { controller.positionMs },
+                                    sungColor = MaterialTheme.colorScheme.primary,
+                                    unsungColor = MaterialTheme.colorScheme.onSurface
+                                        .copy(alpha = 0.45f),
                                     fontSize = 20.sp,
                                     lineHeight = 28.sp
                                 )
@@ -228,48 +246,143 @@ internal fun MusicNowPlayingPage(
 }
 
 /**
- * 逐字卡拉OK高亮：唱到哪个字亮哪个字。
- * 有逐字时间（网易云 yrc / QQ QRC / 酷狗 KRC）时按词内字符位置插值每个字的开始时间；
- * 只有整行 LRC 时按行时长（到下一行）把字符均匀摊开估算。
+ * 逐字卡拉OK渐进点亮：每个字在其演唱时间段内从左到右慢慢亮满，
+ * 像正常音乐平台的扫字效果，而不是唱到就整字全亮。
+ * 有逐字时间（网易云 yrc / QQ QRC / 酷狗 KRC / 汽水 / 波点）时按词内字符
+ * 位置插值每个字的起止时间；只有整行 LRC 时按行时长均匀估算。
+ * 实现：未唱层全文 + 已唱层全文按当前字位置裁剪（多行时逐行裁剪），
+ * 裁剪右边缘随播放进度在当前字内平滑推进。
  */
-internal fun karaokeText(
+private data class KaraokeCharTiming(val startMs: Long, val endMs: Long)
+
+private fun karaokeTimings(
     line: me.sorihiko.dango.lyrics.LyricLine,
-    nextLineTimeMs: Long?,
-    positionMs: Long,
-    sungColor: Color,
-    unsungColor: Color
-): AnnotatedString = buildAnnotatedString {
+    nextLineTimeMs: Long?
+): Pair<String, List<KaraokeCharTiming>> {
     val words = line.words
     if (!words.isNullOrEmpty()) {
+        val text = StringBuilder()
+        val timings = mutableListOf<KaraokeCharTiming>()
         words.forEach { word ->
             val chars = word.text.toList()
             if (chars.isEmpty()) return@forEach
             val charDur = if (word.durMs > 0) word.durMs.toFloat() / chars.size else 0f
             chars.forEachIndexed { index, char ->
-                val charStart = word.startMs + (charDur * index).toLong()
-                withStyle(
-                    SpanStyle(
-                        color = if (positionMs >= charStart) sungColor else unsungColor,
-                        fontWeight = FontWeight.Bold
-                    )
-                ) { append(char.toString()) }
+                text.append(char)
+                val start = word.startMs + (charDur * index).toLong()
+                val end = if (charDur > 0f) {
+                    word.startMs + (charDur * (index + 1)).toLong()
+                } else {
+                    start
+                }
+                timings += KaraokeCharTiming(start, maxOf(end, start))
             }
         }
-    } else {
-        val lineDur = ((nextLineTimeMs ?: (line.timeMs + 4000)) - line.timeMs)
-            .coerceIn(1000L, 8000L)
-        val chars = line.text.toList()
-        if (chars.isEmpty()) return@buildAnnotatedString
-        val charDur = lineDur.toFloat() / chars.size
-        chars.forEachIndexed { index, char ->
-            val charStart = line.timeMs + (charDur * index).toLong()
-            withStyle(
-                SpanStyle(
-                    color = if (positionMs >= charStart) sungColor else unsungColor,
-                    fontWeight = FontWeight.Bold
-                )
-            ) { append(char.toString()) }
+        if (timings.isNotEmpty()) return text.toString() to timings
+    }
+    val lineDur = ((nextLineTimeMs ?: (line.timeMs + 4000)) - line.timeMs)
+        .coerceIn(1000L, 8000L)
+    val chars = line.text.toList()
+    if (chars.isEmpty()) return line.text to emptyList()
+    val charDur = lineDur.toFloat() / chars.size
+    val timings = chars.mapIndexed { index, _ ->
+        KaraokeCharTiming(
+            startMs = line.timeMs + (charDur * index).toLong(),
+            endMs = line.timeMs + (charDur * (index + 1)).toLong()
+        )
+    }
+    return line.text to timings
+}
+
+@Composable
+internal fun KaraokeLineText(
+    line: me.sorihiko.dango.lyrics.LyricLine,
+    nextLineTimeMs: Long?,
+    positionMs: () -> Long,
+    sungColor: Color,
+    unsungColor: Color,
+    fontSize: TextUnit,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip
+) {
+    val (plainText, timings) = remember(line, nextLineTimeMs) {
+        karaokeTimings(line, nextLineTimeMs)
+    }
+    // 已唱进度（字符数，含当前字的小数部分）；在此读取进度状态，
+    // 30fps 更新只重组当前行，不波及整个歌词列表/页面
+    val position = positionMs()
+    var sungFloat = 0f
+    for (timing in timings) {
+        when {
+            position >= timing.endMs && timing.endMs > timing.startMs -> sungFloat += 1f
+            position > timing.startMs && timing.endMs > timing.startMs -> {
+                sungFloat += (position - timing.startMs).toFloat() /
+                    (timing.endMs - timing.startMs).toFloat()
+                break
+            }
+            position >= timing.startMs -> sungFloat += 1f
+            else -> break
         }
+    }
+    var layout by remember(plainText) { mutableStateOf<TextLayoutResult?>(null) }
+    Box {
+        Text(
+            text = plainText,
+            color = unsungColor,
+            fontWeight = FontWeight.Bold,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = { layout = it }
+        )
+        Text(
+            text = plainText,
+            color = sungColor,
+            fontWeight = FontWeight.Bold,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            maxLines = maxLines,
+            overflow = overflow,
+            modifier = Modifier.drawWithContent {
+                val result = layout
+                if (result == null || sungFloat <= 0f || plainText.isEmpty()) {
+                    return@drawWithContent
+                }
+                if (sungFloat >= plainText.length) {
+                    drawContent()
+                    return@drawWithContent
+                }
+                runCatching {
+                    val charIndex = sungFloat.toInt().coerceIn(0, plainText.lastIndex)
+                    val fraction = (sungFloat - charIndex).coerceIn(0f, 1f)
+                    val charLine = result.getLineForOffset(charIndex)
+                    // 当前行之前的行整行已唱
+                    for (l in 0 until charLine) {
+                        clipRect(
+                            left = 0f,
+                            top = result.getLineTop(l),
+                            right = size.width,
+                            bottom = result.getLineBottom(l)
+                        ) { this@drawWithContent.drawContent() }
+                    }
+                    // 当前行裁剪到当前字内部的渐进位置
+                    val box = result.getBoundingBox(charIndex)
+                    val clipRight = (box.left + box.width * fraction)
+                        .coerceIn(0f, size.width)
+                    clipRect(
+                        left = 0f,
+                        top = result.getLineTop(charLine),
+                        right = clipRight,
+                        bottom = result.getLineBottom(charLine)
+                    ) { this@drawWithContent.drawContent() }
+                }.onFailure {
+                    // 布局异常时回退整字高亮，不崩
+                    if (sungFloat >= 1f) drawContent()
+                }
+            }
+        )
     }
 }
 
@@ -286,7 +399,8 @@ fun MusicSongCard(
     val controller = MusicPlayerController
     val track = controller.currentTrack
     var expanded by remember { mutableStateOf(false) }
-    val visible = !panelOpen && track != null && (controller.isPlaying || controller.isBuffering)
+    val visible = controller.islandEnabled && !panelOpen && track != null &&
+        (controller.isPlaying || controller.isBuffering)
 
     AnimatedVisibility(
         visible = visible,
@@ -317,23 +431,26 @@ fun MusicSongCard(
                     Column(modifier = Modifier.width(if (expanded) 220.dp else 150.dp)) {
                         Text(track.name, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val lyricLine = if (controller.islandLyricsEnabled) {
-                            controller.lyrics?.let { lyrics ->
-                                val index = lyrics.indexAt(controller.positionMs)
-                                lyrics.lines.getOrNull(index)?.let { line ->
-                                    line to lyrics.lines.getOrNull(index + 1)?.timeMs
-                                }
+                        val lyricLine by remember(controller.lyrics, controller.islandLyricsEnabled) {
+                            derivedStateOf {
+                                if (controller.islandLyricsEnabled) {
+                                    controller.lyrics?.let { lyrics ->
+                                        val index = lyrics.indexAt(controller.positionMs)
+                                        lyrics.lines.getOrNull(index)?.let { line ->
+                                            line to lyrics.lines.getOrNull(index + 1)?.timeMs
+                                        }
+                                    }
+                                } else null
                             }
-                        } else null
-                        if (lyricLine != null && lyricLine.first.text.isNotBlank()) {
-                            Text(
-                                text = karaokeText(
-                                    line = lyricLine.first,
-                                    nextLineTimeMs = lyricLine.second,
-                                    positionMs = controller.positionMs,
-                                    sungColor = Color(0xFFFF5C8A),
-                                    unsungColor = Color.White.copy(alpha = 0.75f)
-                                ),
+                        }
+                        val currentLyricLine = lyricLine
+                        if (currentLyricLine != null && currentLyricLine.first.text.isNotBlank()) {
+                            KaraokeLineText(
+                                line = currentLyricLine.first,
+                                nextLineTimeMs = currentLyricLine.second,
+                                positionMs = { controller.positionMs },
+                                sungColor = Color(0xFFFF5C8A),
+                                unsungColor = Color.White.copy(alpha = 0.75f),
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
