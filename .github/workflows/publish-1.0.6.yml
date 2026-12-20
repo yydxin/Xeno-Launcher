@@ -1,0 +1,99 @@
+name: publish-1.0.6
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/publish-1.0.6.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download parts, reassemble and publish release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/assets
+          cd /tmp/assets
+
+          # XenoLauncher-1.0.6.apk (4 parts)
+          curl -L --fail -o XenoLauncher-1.0.6.apk.part00 "https://muse.ai/files/1415359888336582/2670907746684346/cc40zz0w1tvx68p6g9bp43wc/XenoLauncher-1.0.6.apk.part00"
+          curl -L --fail -o XenoLauncher-1.0.6.apk.part01 "https://muse.ai/files/1415359888336582/30585919244328058/2gsc85ll18m0nyj7dyqux3ec/XenoLauncher-1.0.6.apk.part01"
+          curl -L --fail -o XenoLauncher-1.0.6.apk.part02 "https://muse.ai/files/1415359888336582/1163327240023321/05pk4y3bsygvzb2jg8kpfbug/XenoLauncher-1.0.6.apk.part02"
+          curl -L --fail -o XenoLauncher-1.0.6.apk.part03 "https://muse.ai/files/1415359888336582/1446487573927534/wag5m2xxbff8lg1hb9ko12zd/XenoLauncher-1.0.6.apk.part03"
+          cat XenoLauncher-1.0.6.apk.part00 XenoLauncher-1.0.6.apk.part01 XenoLauncher-1.0.6.apk.part02 XenoLauncher-1.0.6.apk.part03 > XenoLauncher-1.0.6.apk
+
+          # XenoLauncher-1.0.6-arm64-v8a.apk (2 parts)
+          curl -L --fail -o XenoLauncher-1.0.6-arm64-v8a.apk.part00 "https://muse.ai/files/1415359888336582/1835728824378052/36c64jxu4d7tu5fbbcpxep8l/XenoLauncher-1.0.6-arm64-v8a.apk.part00"
+          curl -L --fail -o XenoLauncher-1.0.6-arm64-v8a.apk.part01 "https://muse.ai/files/1415359888336582/4766955230291586/33sdj61i2th8yelqp3oimwka/XenoLauncher-1.0.6-arm64-v8a.apk.part01"
+          cat XenoLauncher-1.0.6-arm64-v8a.apk.part00 XenoLauncher-1.0.6-arm64-v8a.apk.part01 > XenoLauncher-1.0.6-arm64-v8a.apk
+
+          # XenoLauncher-1.0.6-armeabi-v7a.apk (2 parts)
+          curl -L --fail -o XenoLauncher-1.0.6-armeabi-v7a.apk.part00 "https://muse.ai/files/1415359888336582/1604870881467751/zs944jdfp2zvvwrasg9xckn5/XenoLauncher-1.0.6-armeabi-v7a.apk.part00"
+          curl -L --fail -o XenoLauncher-1.0.6-armeabi-v7a.apk.part01 "https://muse.ai/files/1415359888336582/2691726554605297/6w7us2z9rplrjkdj6vdol2te/XenoLauncher-1.0.6-armeabi-v7a.apk.part01"
+          cat XenoLauncher-1.0.6-armeabi-v7a.apk.part00 XenoLauncher-1.0.6-armeabi-v7a.apk.part01 > XenoLauncher-1.0.6-armeabi-v7a.apk
+
+          # XenoLauncher-1.0.6-source.tar.gz (5 parts)
+          curl -L --fail -o XenoLauncher-1.0.6-source.tar.gz.part00 "https://muse.ai/files/1415359888336582/1677927517704546/87nt424ibypjta5qfsiopaqx/XenoLauncher-1.0.6-source.tar.gz.part00"
+          curl -L --fail -o XenoLauncher-1.0.6-source.tar.gz.part01 "https://muse.ai/files/1415359888336582/1216422240944076/8hw40oopdmut58lkx6sxmysp/XenoLauncher-1.0.6-source.tar.gz.part01"
+          curl -L --fail -o XenoLauncher-1.0.6-source.tar.gz.part02 "https://muse.ai/files/1415359888336582/1739362557544142/nt9rbjymox0tn5i1jm82rp6k/XenoLauncher-1.0.6-source.tar.gz.part02"
+          curl -L --fail -o XenoLauncher-1.0.6-source.tar.gz.part03 "https://muse.ai/files/1415359888336582/1072823779178334/3uwrnr3wubtseiy03bczh801/XenoLauncher-1.0.6-source.tar.gz.part03"
+          curl -L --fail -o XenoLauncher-1.0.6-source.tar.gz.part04 "https://muse.ai/files/1415359888336582/1482257013436516/u33b3o7pigpc8yn353mdgewi/XenoLauncher-1.0.6-source.tar.gz.part04"
+          cat XenoLauncher-1.0.6-source.tar.gz.part00 XenoLauncher-1.0.6-source.tar.gz.part01 XenoLauncher-1.0.6-source.tar.gz.part02 XenoLauncher-1.0.6-source.tar.gz.part03 XenoLauncher-1.0.6-source.tar.gz.part04 > XenoLauncher-1.0.6-source.tar.gz
+
+          # SHA256SUMS.txt
+          curl -L --fail -o SHA256SUMS.txt "https://muse.ai/files/1415359888336582/1749132923303792/79em4z8x7g7kq4fwr9enlhui/SHA256SUMS.txt"
+
+          rm -f ./*.part*
+          ls -l
+          sha256sum -c SHA256SUMS.txt
+
+          cat > /tmp/release-notes.md <<'EOF'
+          ## Xeno-Launcher 1.0.6
+
+          ### 修复
+          - 修复 Dango Music 播放器在歌单里连续切歌（点第二首、第三首）时闪退的问题
+          - 修复拖动播放进度条时闪退的问题
+
+          ### 音乐播放器改进
+          - 左下角“一起听歌未配置”文字改为设置按钮，设置中可开关灵动岛歌词显示
+          - 歌词改为逐字同步高亮：唱到哪个字亮哪个字（无逐字数据的歌曲自动回退整行高亮）
+          - 新增音源：Navidrome、本地音乐、飞牛音乐（参考 Folia 多平台播放器接入，鸣谢见关于页）
+          - 说明：波点音乐、YouTube Music、Spotify、汽水音乐等平台需要桌面端组件、服务端或第三方音源模组，暂未能在启动器内直接接入
+
+          ### 其他
+          - 设置-关于页调整：“关于本修改版”项目全部移入鸣谢列表，并附项目链接按钮
+
+          ### 下载说明
+          - `XenoLauncher-1.0.6.apk`：通用版（全架构）
+          - `XenoLauncher-1.0.6-arm64-v8a.apk`：64 位 ARM 设备
+          - `XenoLauncher-1.0.6-armeabi-v7a.apk`：32 位 ARM 设备
+          - `XenoLauncher-1.0.6-source.tar.gz`：对应源码包
+          - `SHA256SUMS.txt`：各文件 SHA-256 校验值
+          EOF
+
+          if gh release view v1.0.6 --repo yydxin/Xeno-Launcher >/dev/null 2>&1; then
+            gh release upload v1.0.6 --repo yydxin/Xeno-Launcher --clobber \
+              XenoLauncher-1.0.6.apk \
+              XenoLauncher-1.0.6-arm64-v8a.apk \
+              XenoLauncher-1.0.6-armeabi-v7a.apk \
+              XenoLauncher-1.0.6-source.tar.gz \
+              SHA256SUMS.txt
+          else
+            gh release create v1.0.6 --repo yydxin/Xeno-Launcher \
+              --title "Xeno-Launcher 1.0.6" \
+              --notes-file /tmp/release-notes.md \
+              XenoLauncher-1.0.6.apk \
+              XenoLauncher-1.0.6-arm64-v8a.apk \
+              XenoLauncher-1.0.6-armeabi-v7a.apk \
+              XenoLauncher-1.0.6-source.tar.gz \
+              SHA256SUMS.txt
+          fi
+
+          gh release view v1.0.6 --repo yydxin/Xeno-Launcher
