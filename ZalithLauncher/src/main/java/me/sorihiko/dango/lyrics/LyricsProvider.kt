@@ -29,8 +29,23 @@ class LyricWord(val startMs: Long, val durMs: Long, val text: String)
 class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord>? = null, val translation: String? = null)
 
 class Lyrics(rawLines: List<LyricLine>, val sourceName: String) {
-    /** 去掉"纯音乐，请欣赏"这类提示（网易云给没歌词的歌塞的一句话） */
-    private val raw: List<LyricLine> = rawLines.filterNot { isPlaceholder(it.text) }
+    /**
+     * 去掉"纯音乐，请欣赏"这类提示（网易云给没歌词的歌塞的一句话）。
+     * 同时按时间排序并钳制异常时间戳/行数：indexAt 是二分查找，
+     * 未排序歌词会返回错误行；异常数据（负时间、超大行数）直接丢弃防崩。
+     */
+    private val raw: List<LyricLine> = rawLines
+        .filterNot { isPlaceholder(it.text) }
+        .filter { it.timeMs in 0..7_200_000L && it.text.length <= 500 }
+        .map { line ->
+            val words = line.words
+                ?.filter { it.startMs in 0..7_200_000L && it.text.length <= 100 }
+                ?.take(200)
+            if (words === line.words) line
+            else LyricLine(line.timeMs, line.text, words?.takeIf { it.isNotEmpty() }, line.translation)
+        }
+        .sortedBy { it.timeMs }
+        .take(2000)
 
     companion object {
         fun isPlaceholder(text: String): Boolean {

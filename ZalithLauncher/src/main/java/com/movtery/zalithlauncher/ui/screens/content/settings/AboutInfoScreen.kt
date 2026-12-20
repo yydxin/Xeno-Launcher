@@ -185,28 +185,47 @@ fun AboutInfoScreen(
                             openLink = { openLink(URL_PROJECT) }
                         )
                         LinkIconItem(
-                            icon = painterResource(R.drawable.ic_image_outlined),
+                            icon = painterResource(R.drawable.img_mobileglues),
                             title = stringResource(R.string.xzlc_about_mg_title),
                             text = stringResource(R.string.xzlc_about_mg_text),
                             openLicense = { openLicense(R.raw.mobileglues_license) },
-                            openLink = { openLink("https://github.com/MobileGL-Dev/MobileGlues") },
-                            useImage = false
+                            openLink = { openLink("https://github.com/MobileGL-Dev/MobileGlues") }
                         )
                         LinkIconItem(
-                            icon = painterResource(R.drawable.ic_music_note),
+                            icon = painterResource(R.drawable.img_dangomusic),
                             title = stringResource(R.string.xzlc_about_dango_title),
                             text = stringResource(R.string.xzlc_about_dango_text) + "\n" +
                                 stringResource(R.string.xzlc_about_dango_license),
-                            openLink = { openLink("https://github.com/Sorihiko/DangoMusic") },
-                            useImage = false
+                            openLink = { openLink("https://github.com/Sorihiko/DangoMusic") }
                         )
                         LinkIconItem(
-                            icon = painterResource(R.drawable.ic_music_note),
+                            icon = painterResource(R.drawable.img_folia),
                             title = stringResource(R.string.xzlc_about_folia_title),
                             text = stringResource(R.string.xzlc_about_folia_text) + "\n" +
                                 stringResource(R.string.xzlc_about_folia_license),
-                            openLink = { openLink("https://github.com/chthollyphile/folia-major") },
-                            useImage = false
+                            openLink = { openLink("https://github.com/chthollyphile/folia-major") }
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.ic_source_qishui),
+                            title = stringResource(R.string.xzlc_about_qishui_title),
+                            text = stringResource(R.string.xzlc_about_qishui_text) + "\n" +
+                                stringResource(R.string.xzlc_about_qishui_license),
+                            openLink = { openLink("https://github.com/guowenye/qishui-api") }
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.ic_source_bodian),
+                            title = stringResource(R.string.xzlc_about_bodian_title),
+                            text = stringResource(R.string.xzlc_about_bodian_text) + "\n" +
+                                stringResource(R.string.xzlc_about_bodian_license),
+                            openLink = { openLink("https://github.com/Mintcolour/bodian-music-api") }
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.img_mobilegl),
+                            title = stringResource(R.string.xzlc_about_mobilegl_title),
+                            text = stringResource(R.string.xzlc_about_mobilegl_text) + "\n" +
+                                stringResource(R.string.xzlc_about_mobilegl_license),
+                            openLink = { openLink("https://github.com/tfgh6/MobileGL-Android-Plugin") },
+                            openLicense = { openLicense(R.raw.mobilegl_license) }
                         )
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_sponsor),

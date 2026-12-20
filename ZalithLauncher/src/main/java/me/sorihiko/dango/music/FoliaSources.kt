@@ -207,7 +207,9 @@ object NavidromeSource : MusicSourceApi {
     fun testConnection(): Boolean = runCatching { api("ping.view"); true }.getOrDefault(false)
 
     private fun coverUrl(coverArt: String): String =
-        if (coverArt.isBlank()) "" else "${base()}/getCoverArt.view?id=${enc(coverArt)}&size=300&${authParams()}"
+        if (coverArt.isBlank()) "" else runCatching {
+            "${base()}/getCoverArt.view?id=${enc(coverArt)}&size=300&${authParams()}"
+        }.getOrDefault("")
 
     private fun parseTrack(song: JsonObject): NeteaseTrack? {
         val nativeId = song.text("id").ifBlank { return null }
@@ -382,6 +384,14 @@ object LocalMusicSource : MusicSourceApi {
     private fun entries(): List<LocalEntry> {
         cache?.let { return it }
         val context = FoliaSources.appContext ?: return emptyList()
+        // 无权限时不查 MediaStore 也不缓存空结果：授权后切回来能立即读到，
+        // 避免无权限状态残留导致切音源后列表/计数异常
+        val permission = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            android.Manifest.permission.READ_MEDIA_AUDIO
+        } else android.Manifest.permission.READ_EXTERNAL_STORAGE
+        if (context.checkSelfPermission(permission) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return emptyList()
         val result = mutableListOf<LocalEntry>()
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -392,7 +402,7 @@ object LocalMusicSource : MusicSourceApi {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATA
         )
-        runCatching {
+        val queried = runCatching {
             context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
@@ -439,7 +449,8 @@ object LocalMusicSource : MusicSourceApi {
                 }
             }
         }
-        cache = result
+        // 查询失败不缓存，下次切回本地音源时重试
+        if (queried.isSuccess) cache = result
         return result
     }
 
@@ -612,7 +623,9 @@ object FnMusicSource : MusicSourceApi {
     }
 
     private fun coverUrl(coverId: String): String =
-        if (coverId.isBlank()) "" else "${base()}/static/cover?coverId=${enc(coverId)}"
+        if (coverId.isBlank()) "" else runCatching {
+            "${base()}/static/cover?coverId=${enc(coverId)}"
+        }.getOrDefault("")
 
     private fun parseTrack(song: JsonObject): NeteaseTrack? {
         val guid = song.text("guid").ifBlank { return null }
@@ -681,7 +694,7 @@ object FnMusicSource : MusicSourceApi {
 
     override fun lyrics(track: NeteaseTrack): Lyrics? {
         val data = request("/lyric/list?trackGUID=${enc(track.nativeId)}")
-        val list = data.arrOrNull("list") ?: return null
+        val list = data.arrOrNull("list")?.takeIf { it.size() > 0 } ?: return null
         val preferred = data.number("preferred").toInt()
         val item = list.get(preferred.coerceIn(0, (list.size() - 1).coerceAtLeast(0)))?.takeIf { it.isJsonObject }?.asJsonObject
             ?: list.firstOrNull { it.isJsonObject }?.asJsonObject ?: return null

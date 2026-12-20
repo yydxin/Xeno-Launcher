@@ -17,10 +17,16 @@
 
 package com.movtery.zalithlauncher.music
 
+import android.content.ContentValues
 import android.graphics.BitmapFactory
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -84,12 +91,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Size
 import com.movtery.zalithlauncher.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.sorihiko.dango.music.AudioQuality
+import me.sorihiko.dango.music.BodianLogin
+import me.sorihiko.dango.music.ExtraSourcePrefs
+import me.sorihiko.dango.music.QishuiLogin
 import me.sorihiko.dango.music.FnMusicSource
 import me.sorihiko.dango.music.FoliaSources
 import me.sorihiko.dango.music.LocalMusicSource
@@ -107,6 +120,23 @@ import me.sorihiko.dango.music.SourceArtist
 
 internal enum class MusicPage { HOME, SEARCH, CHARTS, MY_PLAYLISTS, PLAYLIST, ARTIST, NOW_PLAYING, QUEUE }
 
+/**
+ * 封面图请求：限制解码尺寸（列表滑动时避免全尺寸大图进内存导致 OOM 杀进程），
+ * 异常 URL 直接返回 null 显示占位背景。
+ */
+@Composable
+internal fun coverRequest(url: String?): ImageRequest? {
+    val clean = url?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") || it.startsWith("content://") || it.startsWith("file://") }
+        ?: return null
+    val context = LocalContext.current
+    return remember(clean) {
+        ImageRequest.Builder(context)
+            .data(clean)
+            .size(Size(400, 400))
+            .build()
+    }
+}
+
 internal fun sourceLabel(source: MusicSource): String = when (source) {
     MusicSource.NETEASE -> "网易云音乐"
     MusicSource.QQ -> "QQ音乐"
@@ -114,7 +144,47 @@ internal fun sourceLabel(source: MusicSource): String = when (source) {
     MusicSource.NAVIDROME -> "Navidrome"
     MusicSource.LOCAL -> "本地音乐"
     MusicSource.FNMUSIC -> "飞牛音乐"
+    MusicSource.QISHUI -> "汽水音乐"
+    MusicSource.BODIAN -> "波点音乐"
 }
+
+internal fun sourceShortLabel(source: MusicSource): String = when (source) {
+    MusicSource.NETEASE -> "网易云"
+    MusicSource.QQ -> "QQ"
+    MusicSource.KUGOU -> "酷狗"
+    MusicSource.NAVIDROME -> "Navidrome"
+    MusicSource.LOCAL -> "本地"
+    MusicSource.FNMUSIC -> "飞牛"
+    MusicSource.QISHUI -> "汽水"
+    MusicSource.BODIAN -> "波点"
+}
+
+internal fun sourceIcon(source: MusicSource): Int = when (source) {
+    MusicSource.NETEASE -> R.drawable.ic_source_netease
+    MusicSource.QQ -> R.drawable.ic_source_qq
+    MusicSource.KUGOU -> R.drawable.ic_source_kugou
+    MusicSource.NAVIDROME -> R.drawable.ic_source_navidrome
+    MusicSource.LOCAL -> R.drawable.ic_source_local
+    MusicSource.FNMUSIC -> R.drawable.ic_source_fnmusic
+    MusicSource.QISHUI -> R.drawable.ic_source_qishui
+    MusicSource.BODIAN -> R.drawable.ic_source_bodian
+}
+
+/**
+ * IO 线程执行并捕获异常，但绝不吞 CancellationException：
+ * 切音源/切页面时旧协程被取消后若把取消当失败写回状态，
+ * 会与新音源的 UI 状态竞态，是切音源小概率闪退的来源之一。
+ */
+internal suspend fun <T> ioCatching(block: () -> T): Result<T> =
+    withContext(Dispatchers.IO) {
+        try {
+            Result.success(block())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+    }
 
 internal fun formatMs(ms: Long): String {
     if (ms <= 0) return "0:00"
@@ -147,28 +217,26 @@ fun MusicPanel(modifier: Modifier = Modifier) {
     val source = controller.source
 
     Row(modifier = modifier.fillMaxSize()) {
-        // 左侧导航栏
+        // 左侧导航栏整体可上下滑动（手机横屏高度不足时登录/设置滑得到、点得到），
+        // 账号区与设置按钮在栏内底部；标题下不加副标题文字，顶部留白收紧。
         Column(
             modifier = Modifier
-                .width(196.dp)
+                .width(204.dp)
                 .fillMaxHeight()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = "Dango Music",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
-            Text(
-                text = "网易云 · QQ · 酷狗 · Navidrome · 本地 · 飞牛",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(2.dp))
 
-            // 音源切换（两行，每行三个）
-            MusicSource.entries.chunked(3).forEach { rowEntries ->
+            // 音源切换（两列，带各平台图标）
+            MusicSource.entries.chunked(2).forEach { rowEntries ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     rowEntries.forEach { entry ->
                         val selected = entry == source
@@ -178,40 +246,55 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                             else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.clickable {
-                                controller.selectSource(context, entry)
-                                page = MusicPage.HOME
+                            modifier = Modifier.weight(1f).clickable {
+                                if (entry != source) {
+                                    controller.selectSource(context, entry)
+                                    page = MusicPage.HOME
+                                    selectedPlaylist = null
+                                    selectedArtistId = null
+                                }
                             }
                         ) {
-                            Text(
-                                text = when (entry) {
-                                    MusicSource.NETEASE -> "网易云"
-                                    MusicSource.QQ -> "QQ"
-                                    MusicSource.KUGOU -> "酷狗"
-                                    MusicSource.NAVIDROME -> "Navidrome"
-                                    MusicSource.LOCAL -> "本地"
-                                    MusicSource.FNMUSIC -> "飞牛"
-                                },
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painterResource(sourceIcon(entry)),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = sourceShortLabel(entry),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
+                    if (rowEntries.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(4.dp))
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider()
 
-            NavItem("首页推荐", R.drawable.ic_home_filled, page == MusicPage.HOME) { page = MusicPage.HOME }
-            NavItem("搜索歌曲", R.drawable.ic_search, page == MusicPage.SEARCH) { page = MusicPage.SEARCH }
-            NavItem("排行榜", R.drawable.ic_star_filled, page == MusicPage.CHARTS) { page = MusicPage.CHARTS }
-            NavItem("我的歌单", R.drawable.ic_list_down, page == MusicPage.MY_PLAYLISTS) { page = MusicPage.MY_PLAYLISTS }
-            NavItem("播放队列", R.drawable.ic_menu, page == MusicPage.QUEUE) { page = MusicPage.QUEUE }
-            NavItem("正在播放", R.drawable.ic_music_note, page == MusicPage.NOW_PLAYING) { page = MusicPage.NOW_PLAYING }
+            // 导航区可滚动：高度不够时滚动，不挤占底部账号/设置
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                NavItem("首页推荐", R.drawable.ic_home_filled, page == MusicPage.HOME) { page = MusicPage.HOME }
+                NavItem("搜索歌曲", R.drawable.ic_search, page == MusicPage.SEARCH) { page = MusicPage.SEARCH }
+                NavItem("排行榜", R.drawable.ic_star_filled, page == MusicPage.CHARTS) { page = MusicPage.CHARTS }
+                NavItem("我的歌单", R.drawable.ic_list_down, page == MusicPage.MY_PLAYLISTS) { page = MusicPage.MY_PLAYLISTS }
+                NavItem("播放队列", R.drawable.ic_menu, page == MusicPage.QUEUE) { page = MusicPage.QUEUE }
+                NavItem("正在播放", R.drawable.ic_music_note, page == MusicPage.NOW_PLAYING) { page = MusicPage.NOW_PLAYING }
+            }
+            HorizontalDivider()
 
-            Spacer(Modifier.weight(1f))
-
-            // 账号区
+            // 账号区（栏内底部，滑动可达）
             AccountSection(
                 source = source,
                 accountVersion = accountVersion,
@@ -220,7 +303,11 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                     when (source) {
                         MusicSource.NETEASE -> NeteaseApi.logout()
                         MusicSource.NAVIDROME -> FoliaSources.clearNavidrome()
-                        MusicSource.FNMUSIC -> Thread { FnMusicSource.logout() }.start()
+                        MusicSource.FNMUSIC -> Thread {
+                            runCatching { FnMusicSource.logout() }
+                        }.apply { isDaemon = true; start() }
+                        MusicSource.QISHUI -> ExtraSourcePrefs.clearQishui()
+                        MusicSource.BODIAN -> ExtraSourcePrefs.clearBodian()
                         MusicSource.LOCAL -> {}
                         else -> NativeAccounts.logout(source)
                     }
@@ -228,8 +315,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                 },
                 onRefresh = { accountVersion++ }
             )
-            Spacer(Modifier.height(4.dp))
-            // 播放器设置按钮（原“一起听歌”文字位置）
+            // 播放器设置按钮（栏内底部，滑动可达）
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = Color.Transparent,
@@ -237,7 +323,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth().clickable { showSettings = true }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -346,7 +432,7 @@ private fun NavItem(label: String, iconRes: Int, selected: Boolean, onClick: () 
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -369,8 +455,7 @@ private fun AccountSection(
     var checked by remember(source, accountVersion) { mutableStateOf(false) }
 
     LaunchedEffect(source, accountVersion) {
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
+        val result = ioCatching {
                 when (source) {
                     MusicSource.NETEASE -> {
                         if (!NeteaseApi.loggedIn) null
@@ -388,12 +473,21 @@ private fun AccountSection(
                             FoliaSources.fnUser.ifBlank { "飞牛用户" } to ""
                         } else null
                     MusicSource.LOCAL -> "本地音乐库（${LocalMusicSource.trackCount()} 首）" to ""
+                    MusicSource.QISHUI ->
+                        if (ExtraSourcePrefs.qishuiLoggedIn) {
+                            ExtraSourcePrefs.qishuiNickname.ifBlank { "汽水用户" } to
+                                ExtraSourcePrefs.qishuiAvatar
+                        } else null
+                    MusicSource.BODIAN ->
+                        if (ExtraSourcePrefs.bodianLoggedIn) {
+                            ExtraSourcePrefs.bodianNickname.ifBlank { "波点用户" } to
+                                ExtraSourcePrefs.bodianAvatar
+                        } else null
                     else -> NativeAccounts.get(source)?.let {
                         it.nickname.ifBlank { "已登录" } to it.avatarUrl
                     }
                 }
-            }.getOrNull()
-        }
+        }.getOrNull()
         nickname = result?.first
         avatarUrl = result?.second.orEmpty()
         checked = true
@@ -411,6 +505,8 @@ private fun AccountSection(
                 when (source) {
                     MusicSource.NAVIDROME -> "配置 Navidrome 服务器"
                     MusicSource.FNMUSIC -> "登录飞牛音乐"
+                    MusicSource.QISHUI -> "扫码登录汽水（抖音 App）"
+                    MusicSource.BODIAN -> "扫码登录波点音乐"
                     else -> "扫码登录${sourceLabel(source)}"
                 },
                 fontSize = 12.sp
@@ -420,16 +516,35 @@ private fun AccountSection(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (avatarUrl.isNotBlank()) {
                 AsyncImage(
-                    model = avatarUrl,
+                    model = coverRequest(avatarUrl),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(30.dp).clip(CircleShape)
+                    modifier = Modifier.size(28.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
-                Spacer(Modifier.width(8.dp))
+            } else {
+                Icon(
+                    painterResource(sourceIcon(source)),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(24.dp)
+                )
             }
+            Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(nickname.orEmpty(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sourceLabel(source), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (source != MusicSource.LOCAL) {
+                IconButton(onClick = onLogout, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_exit_to_app),
+                        contentDescription = if (source == MusicSource.NAVIDROME) {
+                            "清除服务器配置"
+                        } else "退出登录",
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
         if (source == MusicSource.LOCAL) {
@@ -449,13 +564,6 @@ private fun AccountSection(
                 TextButton(onClick = { launcher.launch(permission) }) {
                     Text("授予读取本地音乐权限", fontSize = 12.sp)
                 }
-            }
-        } else {
-            TextButton(onClick = onLogout) {
-                Text(
-                    if (source == MusicSource.NAVIDROME) "清除服务器配置" else "退出登录",
-                    fontSize = 12.sp
-                )
             }
         }
     }
@@ -497,7 +605,7 @@ private fun PlaylistGridPage(
     LaunchedEffect(source, reloadKey) {
         playlists = null
         error = null
-        val result = withContext(Dispatchers.IO) { runCatching { loader() } }
+        val result = ioCatching { loader() }
         result.onSuccess { playlists = it }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
@@ -518,7 +626,7 @@ private fun PlaylistGridPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                items(playlists!!, key = { it.id }) { playlist ->
+                itemsIndexed(playlists!!, key = { index, playlist -> "$index-${playlist.id}" }) { _, playlist ->
                     PlaylistCard(playlist) { onOpen(playlist) }
                 }
             }
@@ -541,14 +649,12 @@ private fun MyPlaylistsPage(
     LaunchedEffect(source, accountVersion, reloadKey) {
         playlists = null
         error = null
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
+        val result = ioCatching {
                 val api = MusicSources.api(source)
                 api.playlists() to if (api.hasSavedAlbums) {
                     runCatching { api.savedAlbums() }.getOrDefault(emptyList())
                 } else emptyList()
             }
-        }
         result.onSuccess { (lists, albums) ->
             playlists = lists
             savedAlbums = albums
@@ -573,10 +679,10 @@ private fun MyPlaylistsPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                items(playlists!!, key = { "pl-${it.id}" }) { playlist ->
+                itemsIndexed(playlists!!, key = { index, playlist -> "pl-$index-${playlist.id}" }) { _, playlist ->
                     PlaylistCard(playlist) { onOpen(playlist) }
                 }
-                items(savedAlbums, key = { "al-${it.id}" }) { album ->
+                itemsIndexed(savedAlbums, key = { index, album -> "al-$index-${album.id}" }) { _, album ->
                     PlaylistCard(album) { onOpen(album) }
                 }
             }
@@ -589,7 +695,7 @@ internal fun PlaylistCard(playlist: NeteasePlaylist, onClick: () -> Unit) {
     Column(modifier = Modifier.clickable(onClick = onClick)) {
         Box {
             AsyncImage(
-                model = playlist.coverUrl.ifBlank { null },
+                model = coverRequest(playlist.coverUrl),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -640,9 +746,7 @@ private fun PlaylistDetailPage(
     LaunchedEffect(source, playlist.id, reloadKey) {
         tracks = null
         error = null
-        val result = withContext(Dispatchers.IO) {
-            runCatching { MusicSources.api(source).playlistTracks(playlist.id) }
-        }
+        val result = ioCatching { MusicSources.api(source).playlistTracks(playlist.id) }
         result.onSuccess { tracks = it }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
@@ -653,7 +757,7 @@ private fun PlaylistDetailPage(
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "返回")
             }
             AsyncImage(
-                model = playlist.coverUrl.ifBlank { null },
+                model = coverRequest(playlist.coverUrl),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
@@ -717,9 +821,7 @@ private fun SearchPage(
         searching = true
         error = null
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { MusicSources.api(source).search(keyword) }
-            }
+            val result = ioCatching { MusicSources.api(source).search(keyword) }
             searching = false
             result.onSuccess { results = it }
                 .onFailure { error = "搜索失败：${it.message ?: it.javaClass.simpleName}" }
@@ -781,13 +883,11 @@ private fun ArtistPage(
     LaunchedEffect(source, artistId, reloadKey) {
         artist = null
         error = null
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
+        val result = ioCatching {
                 val api = MusicSources.api(source)
                 val info = api.artist(artistId) ?: error("找不到这位歌手")
                 info to runCatching { api.artistAlbums(artistId) }.getOrDefault(emptyList())
             }
-        }
         result.onSuccess { (info, albumList) ->
             artist = info
             albums = albumList
@@ -813,7 +913,7 @@ private fun ArtistPage(
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AsyncImage(
-                                model = info.picUrl.ifBlank { null },
+                                model = coverRequest(info.picUrl),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(84.dp).clip(CircleShape)
@@ -856,7 +956,7 @@ private fun ArtistPage(
                         Spacer(Modifier.height(14.dp))
                         Text("热门歌曲", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    itemsIndexed(info.hotSongs, key = { _, track -> track.key }) { index, track ->
+                    itemsIndexed(info.hotSongs, key = { index, track -> "$index-${track.key}" }) { index, track ->
                         TrackRow(
                             track = track,
                             index = index,
@@ -871,14 +971,14 @@ private fun ArtistPage(
                             Text("专辑", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                         }
-                        items(albums, key = { it.id }) { album ->
+                        itemsIndexed(albums, key = { index, album -> "$index-${album.id}" }) { _, album ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable { onOpenAlbum(album) }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
-                                    model = album.coverUrl.ifBlank { null },
+                                    model = coverRequest(album.coverUrl),
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))
@@ -935,7 +1035,7 @@ private fun QueuePage() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
-                                model = track.coverUrl.ifBlank { null },
+                                model = coverRequest(track.coverUrl),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
@@ -1023,7 +1123,7 @@ internal fun TrackRow(
                 modifier = Modifier.width(28.dp)
             )
             AsyncImage(
-                model = track.coverUrl.ifBlank { null },
+                model = coverRequest(track.coverUrl),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp))
@@ -1073,11 +1173,10 @@ internal fun TrackRow(
                                     onArtistClick(knownId)
                                 } else {
                                     scope.launch {
-                                        val found = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                MusicSources.api(track.source).findArtist(track.artists.first())
-                                            }.getOrDefault("")
-                                        }
+                                        val found = ioCatching {
+                                            MusicSources.api(track.source)
+                                                .findArtist(track.artists.firstOrNull().orEmpty())
+                                        }.getOrDefault("")
                                         if (found.isNotBlank()) onArtistClick(found)
                                         else menuMessage = "找不到这位歌手"
                                     }
@@ -1090,9 +1189,9 @@ internal fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             scope.launch {
-                                val album = withContext(Dispatchers.IO) {
-                                    runCatching { MusicSources.api(track.source).albumOf(track) }.getOrNull()
-                                }
+                                val album = ioCatching {
+                                    MusicSources.api(track.source).albumOf(track)
+                                }.getOrNull()
                                 if (album != null) onAlbumClick(album)
                                 else menuMessage = "这首歌没有专辑信息"
                             }
@@ -1127,9 +1226,7 @@ internal fun MusicPlayerBar(onOpenNowPlaying: () -> Unit) {
         val current = track ?: return@LaunchedEffect
         val api = MusicSources.api(current.source)
         if (api.canLike) {
-            liked = withContext(Dispatchers.IO) {
-                runCatching { api.likedState(current) }.getOrNull()
-            }
+            liked = ioCatching { api.likedState(current) }.getOrNull()
         }
     }
 
@@ -1146,7 +1243,7 @@ internal fun MusicPlayerBar(onOpenNowPlaying: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
-                model = track?.coverUrl?.ifBlank { null },
+                model = coverRequest(track?.coverUrl),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))
@@ -1219,12 +1316,10 @@ internal fun MusicPlayerBar(onOpenNowPlaying: () -> Unit) {
                 IconButton(onClick = {
                     val target = !(liked ?: false)
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            runCatching {
-                                MusicSources.api(track.source).setLiked(track, target)
-                                true
-                            }.getOrDefault(false)
-                        }
+                        val ok = ioCatching {
+                            MusicSources.api(track.source).setLiked(track, target)
+                            true
+                        }.getOrDefault(false)
                         if (ok) liked = target
                         else controller.errorMessage = "红心操作失败，请重试"
                     }
@@ -1304,26 +1399,47 @@ internal fun MusicLoginDialog(
     var liteBytes by remember { mutableStateOf<ByteArray?>(null) }
     var message by remember { mutableStateOf("") }
     var refreshKey by remember { mutableStateOf(0) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(loginSource, refreshKey) {
         state = NeteaseLogin.State.LOADING
         qrBytes = null
         liteBytes = null
         message = ""
-        if (loginSource == MusicSource.NETEASE) NeteaseLogin.start()
-        else NativeLogin.start(loginSource)
+        saveMessage = null
+        when (loginSource) {
+            MusicSource.NETEASE -> NeteaseLogin.start()
+            MusicSource.QISHUI -> QishuiLogin.start()
+            MusicSource.BODIAN -> BodianLogin.start()
+            else -> NativeLogin.start(loginSource)
+        }
         try {
             while (true) {
                 delay(500)
-                if (loginSource == MusicSource.NETEASE) {
-                    state = NeteaseLogin.state
-                    qrBytes = NeteaseLogin.qrImage
-                } else {
-                    state = NativeLogin.state
-                    qrBytes = NativeLogin.qrImage
-                    liteState = NativeLogin.liteState
-                    liteBytes = NativeLogin.liteImage
-                    message = NativeLogin.message
+                when (loginSource) {
+                    MusicSource.NETEASE -> {
+                        state = NeteaseLogin.state
+                        qrBytes = NeteaseLogin.qrImage
+                    }
+                    MusicSource.QISHUI -> {
+                        state = QishuiLogin.state
+                        qrBytes = QishuiLogin.qrImage
+                        message = QishuiLogin.message
+                    }
+                    MusicSource.BODIAN -> {
+                        state = BodianLogin.state
+                        qrBytes = BodianLogin.qrImage
+                        message = BodianLogin.message
+                    }
+                    else -> {
+                        state = NativeLogin.state
+                        qrBytes = NativeLogin.qrImage
+                        liteState = NativeLogin.liteState
+                        liteBytes = NativeLogin.liteImage
+                        message = NativeLogin.message
+                    }
                 }
                 if (state == NeteaseLogin.State.SUCCESS) {
                     onSuccess()
@@ -1332,8 +1448,12 @@ internal fun MusicLoginDialog(
             }
         } finally {
             if (state != NeteaseLogin.State.SUCCESS) {
-                if (loginSource == MusicSource.NETEASE) NeteaseLogin.cancel()
-                else NativeLogin.cancel()
+                when (loginSource) {
+                    MusicSource.NETEASE -> NeteaseLogin.cancel()
+                    MusicSource.QISHUI -> QishuiLogin.cancel()
+                    MusicSource.BODIAN -> BodianLogin.cancel()
+                    else -> NativeLogin.cancel()
+                }
             }
         }
     }
@@ -1358,7 +1478,7 @@ internal fun MusicLoginDialog(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(MusicSource.NETEASE, MusicSource.QQ, MusicSource.KUGOU).forEach { entry ->
+                listOf(MusicSource.NETEASE, MusicSource.QQ, MusicSource.KUGOU, MusicSource.QISHUI, MusicSource.BODIAN).forEach { entry ->
                     val selected = entry == loginSource
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -1368,8 +1488,19 @@ internal fun MusicLoginDialog(
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable { loginSource = entry }
                     ) {
-                        Text(sourceLabel(entry), fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painterResource(sourceIcon(entry)),
+                                contentDescription = null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(sourceShortLabel(entry), fontSize = 13.sp)
+                        }
                     }
                 }
             }
@@ -1380,7 +1511,7 @@ internal fun MusicLoginDialog(
                 verticalAlignment = Alignment.Top
             ) {
                 QrCodeBox(
-                    title = "用${sourceLabel(loginSource)} App 扫码",
+                    title = if (loginSource == MusicSource.QISHUI) "用抖音 App 扫码登录汽水" else "用${sourceLabel(loginSource)} App 扫码",
                     bytes = qrBytes,
                     state = state
                 )
@@ -1414,7 +1545,39 @@ internal fun MusicLoginDialog(
                     Spacer(Modifier.width(6.dp))
                     Text("刷新二维码")
                 }
+                // 手机同机登录：保存二维码到相册，再用对应 App 扫相册
+                Button(
+                    onClick = {
+                        val main = qrBytes
+                        val lite = liteBytes
+                        scope.launch {
+                            val saved = ioCatching {
+                                var count = 0
+                                if (main != null) {
+                                    if (saveQrToGallery(context, main, sourceShortLabel(loginSource))) count++
+                                }
+                                if (lite != null) {
+                                    if (saveQrToGallery(context, lite, "酷狗概念版")) count++
+                                }
+                                count
+                            }.getOrDefault(0)
+                            saveMessage = if (saved > 0) {
+                                "二维码已保存到相册，打开${if (loginSource == MusicSource.QISHUI) "抖音" else sourceLabel(loginSource)} App 扫相册登录"
+                            } else "保存失败，请重试"
+                            Toast.makeText(context, saveMessage, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    enabled = qrBytes != null || liteBytes != null
+                ) {
+                    Icon(painterResource(R.drawable.ic_save_filled), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("保存二维码到相册")
+                }
                 TextButton(onClick = onDismiss) { Text("取消") }
+            }
+            saveMessage?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -1454,6 +1617,43 @@ private fun QrCodeBox(title: String, bytes: ByteArray?, state: NeteaseLogin.Stat
     }
 }
 
+
+/** 把登录二维码 PNG 保存到系统相册（Pictures/DangoMusic），供手机同机扫相册登录。 */
+private fun saveQrToGallery(context: android.content.Context, bytes: ByteArray, label: String): Boolean {
+    val fileName = "DangoMusic-${label}登录二维码-${System.currentTimeMillis()}.png"
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/DangoMusic"
+                )
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return false
+            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = java.io.File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "DangoMusic"
+            ).apply { mkdirs() }
+            java.io.File(dir, fileName).writeBytes(bytes)
+            android.media.MediaScannerConnection.scanFile(
+                context, arrayOf(java.io.File(dir, fileName).absolutePath), null, null
+            )
+            true
+        }
+    }.getOrDefault(false)
+}
 
 @Composable
 private fun MusicSettingsDialog(onDismiss: () -> Unit) {
@@ -1557,8 +1757,7 @@ private fun ServerConfigDialog(
                     busy = true
                     error = null
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
+                        val result = ioCatching {
                                 if (source == MusicSource.NAVIDROME) {
                                     FoliaSources.navidromeServer = server
                                     FoliaSources.navidromeUser = username
@@ -1569,7 +1768,6 @@ private fun ServerConfigDialog(
                                 } else {
                                     FnMusicSource.login(server, username, password)
                                 }
-                            }
                         }
                         busy = false
                         result.onSuccess { onSuccess() }

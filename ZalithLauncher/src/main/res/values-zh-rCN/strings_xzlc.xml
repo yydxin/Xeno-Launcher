@@ -18,6 +18,12 @@
     <string name="xzlc_about_folia_title">Folia 多平台音乐</string>
     <string name="xzlc_about_folia_text">Dango Music 的 Navidrome / 本地音乐库 / 飞牛音乐音源参考开源多平台播放器 Folia 的平台接入方式实现，作者 chthollyphile。项目地址：https://github.com/chthollyphile/folia-major</string>
     <string name="xzlc_about_folia_license">许可证：GNU AGPL-3.0</string>
+    <string name="xzlc_about_qishui_title">汽水音乐音源</string>
+    <string name="xzlc_about_qishui_text">Dango Music 的汽水音乐音源（抖音 App 扫码登录、发现页、搜索、逐字歌词与播放）参考开源项目 qishui-api 的接口实现。项目地址：https://github.com/guowenye/qishui-api</string>
+    <string name="xzlc_about_qishui_license">许可证：MIT</string>
+    <string name="xzlc_about_bodian_title">波点音乐音源</string>
+    <string name="xzlc_about_bodian_text">Dango Music 的波点音乐音源（扫码登录、搜索、推荐、逐字歌词与播放）移植自开源项目 bodian-music-api（Folia 波点接入使用的协议包）。项目地址：https://github.com/Mintcolour/bodian-music-api</string>
+    <string name="xzlc_about_bodian_license">许可证：GNU AGPL-3.0</string>
 
     <string name="xzlc_download_issue_network">网络连接失败，请检查网络或代理后重试</string>
     <string name="xzlc_download_issue_refused">服务端拒绝了请求（无权限或区域限制），请更换下载源或稍后重试</string>
@@ -31,4 +37,21 @@
     <string name="xzlc_download_source_official">官方源</string>
     <string name="xzlc_download_source_mirror">镜像源（国内加速）</string>
     <string name="xzlc_about_update_note">本修改版不提供应用内自动更新，请从社区发布渠道获取新版本。</string>
+    <string name="renderer_config_mgl_backend_title">MobileGL 渲染后端</string>
+    <string name="renderer_config_mgl_backend_desc">DirectVulkan（Magma）将 OpenGL 转译为 Vulkan；DirectGLES（Espryt）使用 OpenGL ES，可选 ANGLE。</string>
+    <string name="renderer_config_mgl_angle_title">使用 ANGLE</string>
+    <string name="renderer_config_mgl_angle_desc">仅对 DirectGLES（Espryt）后端生效，下次启动游戏时应用。</string>
+    <string name="renderer_config_mgl_sfpew_title">SFPEW 兼容层</string>
+    <string name="renderer_config_mgl_sfpew_desc">Minecraft 1.16.5 及更早版本开启（固定管线模拟）。</string>
+    <string name="xzlc_mgl_version_title">MobileGL 版本</string>
+    <string name="xzlc_mgl_check_update">检查 MobileGL 更新</string>
+    <string name="xzlc_mgl_checking">正在检查…</string>
+    <string name="xzlc_mgl_updated">MobileGL 已更新到 %1$s，下次启动游戏时生效。</string>
+    <string name="xzlc_mgl_latest">MobileGL 已是最新版本（%1$s）。</string>
+    <string name="xzlc_mgl_update_failed">MobileGL 更新失败：%1$s，将继续使用内置库。</string>
+    <string name="xzlc_mgl_bundled">内置</string>
+    <string name="xzlc_mgl_from_update">应用内更新</string>
+    <string name="xzlc_about_mobilegl_title">MobileGL（MGL 渲染器）</string>
+    <string name="xzlc_about_mobilegl_text">内置 MobileGL 渲染器（DirectVulkan/DirectGLES、可选 ANGLE），支持应用内更新库。来自 tfgh6/MobileGL-Android-Plugin。</string>
+    <string name="xzlc_about_mobilegl_license">许可证：LGPL-3.0</string>
 </resources>

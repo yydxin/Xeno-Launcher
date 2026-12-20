@@ -19,6 +19,7 @@ XenoLauncher（包名 `io.github.yydxin.xenolauncher`）是基于 **ZalithLaunch
 - 新增：MobileGlues 渲染器与设置页。
 - 新增：Dango Music 音乐播放器，移植自 DangoMusic（https://github.com/Sorihiko/DangoMusic，作者 Sorihiko，GPL-3.0）v1.8.0 音乐核心；移植代码保留原版权与许可证声明，未包含 3D 世界歌词与一起听歌功能。
 - 新增：Dango Music 的 Navidrome / 本地音乐库 / 飞牛音乐音源，平台接入方式参考 Folia（https://github.com/chthollyphile/folia-major，作者 chthollyphile，AGPL-3.0）；相关代码文件保留 Folia 版权与 AGPL-3.0 声明。
+- 新增：Dango Music 的汽水音乐音源，接口参考 qishui-api（https://github.com/guowenye/qishui-api，MIT）；波点音乐音源协议移植自 bodian-music-api（https://github.com/Mintcolour/bodian-music-api，AGPL-3.0）；相关代码文件保留来源与许可证声明。
 - 新增：整合包来源记录、增量更新、备份/回滚与更新记录。
 - 新增：自有 GitHub Releases 更新检查、SHA-256/签名校验。
 - 调整：移除启动器上游更新接口调用；保留上游署名链接。
@@ -32,3 +33,5 @@ XenoLauncher（包名 `io.github.yydxin.xenolauncher`）是基于 **ZalithLaunch
 
 - MobileGlues：LGPL-2.1，动态库 `lib/arm64-v8a/libmobileglues.so`，许可证全文见 `ZalithLauncher/src/main/res/raw/mobileglues_license.txt`。
 - 其余组件见应用内「设置 → 关于 → 开源许可」。
+
+- 新增：内置 MobileGL 渲染器，库与渲染器代理来自 tfgh6/MobileGL-Android-Plugin（https://github.com/tfgh6/MobileGL-Android-Plugin，LGPL-3.0）；许可证全文见应用内鸣谢与 `res/raw/mobilegl_license.txt`。

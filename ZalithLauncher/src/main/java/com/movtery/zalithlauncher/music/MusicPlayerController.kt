@@ -30,6 +30,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +42,7 @@ import kotlinx.coroutines.withContext
 import me.sorihiko.dango.DangoMusic
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.music.AudioQuality
+import me.sorihiko.dango.music.ExtraSourcePrefs
 import me.sorihiko.dango.music.FoliaSources
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
@@ -57,7 +60,15 @@ enum class MusicPlayMode { SEQUENCE, SHUFFLE, REPEAT_ONE }
  * 关闭悬浮窗后继续播放，可通过 Song card 控制；退出游戏进程即停止。
  */
 object MusicPlayerController {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // 播放器协程异常兜底：任何未捕获异常只记日志+提示，不崩进程
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, error ->
+            if (error !is CancellationException) {
+                Logger.warning("DangoMusic", "Player coroutine error: ${error.javaClass.simpleName}")
+                runCatching { errorMessage = "播放器出错，已自动恢复" }
+            }
+        }
+    )
     private var player: ExoPlayer? = null
     private var ticker: Job? = null
     private var loadJob: Job? = null
@@ -130,6 +141,7 @@ object MusicPlayerController {
         } ?: MusicPlayMode.SEQUENCE
         islandLyricsEnabled = prefs.getBoolean("island_lyrics", true)
         FoliaSources.init(appContext)
+        ExtraSourcePrefs.init(appContext)
 
         player = ExoPlayer.Builder(appContext)
             .setAudioAttributes(
@@ -181,10 +193,12 @@ object MusicPlayerController {
         ticker?.cancel()
         ticker = scope.launch {
             while (true) {
-                player?.let {
-                    if (it.isPlaying || isBuffering) {
-                        positionMs = it.currentPosition.coerceAtLeast(0L)
-                        if (it.duration > 0) durationMs = it.duration
+                runCatching {
+                    player?.let {
+                        if (it.isPlaying || isBuffering) {
+                            positionMs = it.currentPosition.coerceAtLeast(0L)
+                            if (it.duration > 0) durationMs = it.duration
+                        }
                     }
                 }
                 delay(50)
@@ -193,6 +207,10 @@ object MusicPlayerController {
     }
 
     fun selectSource(context: Context, newSource: MusicSource) {
+        if (newSource == source) return
+        // 切音源只换界面音源，不动正在播放的队列/歌词；清掉旧音源的错误提示，
+        // 避免旧状态残留到新音源页面。未配置/未登录音源由页面提示，不在此抛异常。
+        errorMessage = null
         source = newSource
         MusicSources.selected = newSource
         context.applicationContext
@@ -274,7 +292,11 @@ object MusicPlayerController {
         queue = queue.toMutableList().apply { removeAt(index) }
         when {
             queue.isEmpty() -> stop()
-            wasCurrent -> playAt(index.coerceAtMost(queue.lastIndex))
+            wasCurrent -> {
+                // 当前歌被移出：强制加载顶替上来的歌（playAt 会把同下标误判为同一首）
+                queueIndex = -1
+                playAt(index.coerceAtMost(queue.lastIndex))
+            }
             index < queueIndex -> queueIndex -= 1
         }
     }
@@ -317,7 +339,11 @@ object MusicPlayerController {
                 return@launch
             }
             trialOnly = songUrl.trialOnly
-            val mediaItem = MediaItem.fromUri(songUrl.url)
+            val mediaItem = runCatching { MediaItem.fromUri(songUrl.url) }.getOrElse {
+                isBuffering = false
+                onTrackFailed("播放地址无效，已跳过")
+                return@launch
+            }
             if (songUrl.headers.isEmpty()) {
                 exoPlayer.setMediaItem(mediaItem)
             } else {
@@ -328,9 +354,17 @@ object MusicPlayerController {
                     ProgressiveMediaSource.Factory(factory).createMediaSource(mediaItem)
                 )
             }
+            val prepared = runCatching {
+                exoPlayer.prepare()
+                exoPlayer.playWhenReady = wantPlay
+            }
+            if (prepared.isFailure) {
+                mediaReady = false
+                isBuffering = false
+                onTrackFailed("播放器准备失败，已跳过")
+                return@launch
+            }
             mediaReady = true
-            exoPlayer.prepare()
-            exoPlayer.playWhenReady = wantPlay
             // 歌词异步加载，不阻塞播放；同样只认最新代次
             lyricsJob = scope.launch {
                 val loaded = withContext(Dispatchers.IO) {

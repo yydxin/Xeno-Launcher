@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XenoLauncher music source / credits icon, drawn as vector so it ships with source. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#000000" android:pathData="M144,32h224a112,112 0 0,1 112,112v224a112,112 0 0,1 -112,112H144a112,112 0 0,1 -112,-112V144A112,112 0 0,1 144,32z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M151,86h68a10,10 0 0,1 10,10v136a10,10 0 0,1 -10,10h-68a10,10 0 0,1 -10,-10V96a10,10 0 0,1 10,-10zM251,86h130a10,10 0 0,1 10,10v64a10,10 0 0,1 -10,10H251a10,10 0 0,1 -10,-10V96a10,10 0 0,1 10,-10zM151,254h180a10,10 0 0,1 10,10v60a10,10 0 0,1 -10,10H151a10,10 0 0,1 -10,-10v-60a10,10 0 0,1 10,-10zM151,346h68a10,10 0 0,1 10,10v60a10,10 0 0,1 -10,10h-68a10,10 0 0,1 -10,-10v-60a10,10 0 0,1 10,-10z"/>
+</vector>

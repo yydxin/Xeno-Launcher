@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.renderer
 
 import com.movtery.zalithlauncher.game.renderer.renderers.FreedrenoRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.GL4ESRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.KopperZinkRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
@@ -58,6 +59,10 @@ object Renderers {
             FreedrenoRenderer,
             PanfrostRenderer
         )
+        // MobileGL 仅 arm64-v8a / x86_64，32 位包或设备上不注册，避免不可用渲染器出现在列表
+        if (MobileGLRenderer.isSupportedOnThisPackage()) {
+            addRenderer(MobileGLRenderer)
+        }
     }
 
     /**

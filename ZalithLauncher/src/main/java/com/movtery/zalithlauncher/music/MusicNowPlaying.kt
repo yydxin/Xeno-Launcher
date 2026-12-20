@@ -97,7 +97,7 @@ internal fun MusicNowPlayingPage(
             verticalArrangement = Arrangement.Center
         ) {
             AsyncImage(
-                model = track.coverUrl.ifBlank { null },
+                model = coverRequest(track.coverUrl),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(260.dp).clip(RoundedCornerShape(18.dp))
@@ -119,11 +119,10 @@ internal fun MusicNowPlayingPage(
                         onArtistClick(knownId)
                     } else {
                         scope.launch {
-                            val found = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    MusicSources.api(track.source).findArtist(track.artists.first())
-                                }.getOrDefault("")
-                            }
+                            val found = ioCatching {
+                                MusicSources.api(track.source)
+                                    .findArtist(track.artists.firstOrNull().orEmpty())
+                            }.getOrDefault("")
                             if (found.isNotBlank()) onArtistClick(found)
                         }
                     }
@@ -138,9 +137,9 @@ internal fun MusicNowPlayingPage(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable {
                         scope.launch {
-                            val album = withContext(Dispatchers.IO) {
-                                runCatching { MusicSources.api(track.source).albumOf(track) }.getOrNull()
-                            }
+                            val album = ioCatching {
+                                MusicSources.api(track.source).albumOf(track)
+                            }.getOrNull()
                             if (album != null) onAlbumClick(album)
                         }
                     }
@@ -169,12 +168,13 @@ internal fun MusicNowPlayingPage(
             } else {
                 val currentIndex = lyrics.indexAt(controller.positionMs)
                 val listState = rememberLazyListState()
-                LaunchedEffect(currentIndex) {
-                    if (currentIndex >= 0) {
-                        // 让当前行大致停在中间
-                        listState.animateScrollToItem(
-                            index = (currentIndex - 3).coerceAtLeast(0)
-                        )
+                LaunchedEffect(currentIndex, lyrics.lines.size) {
+                    if (currentIndex >= 0 && lyrics.lines.isNotEmpty()) {
+                        runCatching {
+                            listState.animateScrollToItem(
+                                index = (currentIndex - 3).coerceIn(0, lyrics.lines.lastIndex)
+                            )
+                        }
                     }
                 }
                 LazyColumn(
@@ -307,7 +307,7 @@ fun MusicSongCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
-                        model = track.coverUrl.ifBlank { null },
+                        model = coverRequest(track.coverUrl),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(36.dp).clip(CircleShape)

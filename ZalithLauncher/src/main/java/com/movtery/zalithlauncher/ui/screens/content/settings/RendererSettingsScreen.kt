@@ -34,12 +34,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,8 @@ import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.config.RendererConfigChanges
 import com.movtery.zalithlauncher.game.renderer.loadRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLUpdate
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.path.URL_CLOUD_DRIVE_DRIVER_PLUGINS
@@ -91,6 +95,7 @@ import com.movtery.zalithlauncher.utils.ensureCustomResolutionInitialized
 import com.movtery.zalithlauncher.utils.getRealScreenSize
 import com.movtery.zalithlauncher.utils.isAdrenoGPU
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.sendDLPlugin
@@ -208,6 +213,63 @@ fun RendererSettingsScreen(
                             }
                         }
                     )
+
+                    // MobileGL：版本显示 + 应用内检查更新（官方发布库，校验后优先加载，失败回退内置）
+                    if (currentRendererId == MobileGLRenderer.getUniqueIdentifier()) {
+                        var mglVersion by remember { mutableStateOf(MobileGLUpdate.currentVersion()) }
+                        var mglUpdated by remember { mutableStateOf(MobileGLUpdate.isUpdated()) }
+                        var mglChecking by remember { mutableStateOf(false) }
+                        var mglResult by remember { mutableStateOf<MobileGLUpdate.Result?>(null) }
+                        val mglScope = rememberCoroutineScope()
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.xzlc_mgl_version_title) + ": " + mglVersion +
+                                    " (" + stringResource(
+                                        if (mglUpdated) R.string.xzlc_mgl_from_update else R.string.xzlc_mgl_bundled
+                                    ) + ")",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Button(
+                                enabled = !mglChecking,
+                                onClick = {
+                                    mglChecking = true
+                                    mglResult = null
+                                    mglScope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            MobileGLUpdate.checkAndUpdate()
+                                        }
+                                        mglChecking = false
+                                        mglVersion = MobileGLUpdate.currentVersion()
+                                        mglUpdated = MobileGLUpdate.isUpdated()
+                                        mglResult = result
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (mglChecking) R.string.xzlc_mgl_checking
+                                        else R.string.xzlc_mgl_check_update
+                                    )
+                                )
+                            }
+                            mglResult?.let { result ->
+                                Text(
+                                    text = when (result) {
+                                        is MobileGLUpdate.Result.Updated ->
+                                            stringResource(R.string.xzlc_mgl_updated, result.version)
+                                        is MobileGLUpdate.Result.AlreadyLatest ->
+                                            stringResource(R.string.xzlc_mgl_latest, result.version)
+                                        is MobileGLUpdate.Result.Failed ->
+                                            stringResource(R.string.xzlc_mgl_update_failed, result.message)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
 
                     if (showConfigDialog && configurableRenderer != null) {
                         RendererConfigDialog(
