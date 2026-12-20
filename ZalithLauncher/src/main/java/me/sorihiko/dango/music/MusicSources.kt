@@ -18,9 +18,8 @@ import java.security.MessageDigest
 
 /** Persistent provider names; never use a process-local counter as a song identifier. */
 enum class MusicSource(val key: String, val label: String) {
-    NETEASE("netease", "NetEase"), QQ("qq", "QQ Music"), KUGOU("kugou", "Kugou"),
-    NAVIDROME("navidrome", "Navidrome"), LOCAL("local", "Local"), FNMUSIC("fnmusic", "FnMusic"),
-    QISHUI("qishui", "Qishui"), BODIAN("bodian", "Bodian");
+    // 只保留主流三音源（1.0.11 起删 Navidrome/本地/飞牛/汽水/波点，减体积与维护面）
+    NETEASE("netease", "NetEase"), QQ("qq", "QQ Music"), KUGOU("kugou", "Kugou");
 }
 
 /** Only locally-authored public messages belong here; never include a token or request URL. */
@@ -123,11 +122,6 @@ object MusicSources {
         MusicSource.NETEASE -> netease
         MusicSource.QQ -> QqMusicSource
         MusicSource.KUGOU -> KugouMusicSource
-        MusicSource.NAVIDROME -> NavidromeSource
-        MusicSource.LOCAL -> LocalMusicSource
-        MusicSource.FNMUSIC -> FnMusicSource
-        MusicSource.QISHUI -> QishuiSource
-        MusicSource.BODIAN -> BodianSource
     }
 
     /** 专辑页的标题：歌里没带专辑名时写"未知专辑" */

@@ -15,6 +15,7 @@
 package com.movtery.zalithlauncher.music
 
 import android.content.Context
+import android.app.ActivityManager
 import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -40,8 +41,6 @@ import kotlinx.coroutines.withContext
 import me.sorihiko.dango.DangoMusic
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.music.AudioQuality
-import me.sorihiko.dango.music.ExtraSourcePrefs
-import me.sorihiko.dango.music.FoliaSources
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
@@ -92,6 +91,13 @@ object MusicPlayerController {
     /** 当前曲目是否已发给播放服务（seek/pause/resume 可直接下发） */
     private var mediaReady = false
 
+    /**
+     * 是否已启动/绑定 :music 服务。默认 false：打开播放器只恢复队列 UI，
+     * 不拉起音乐进程占内存；用户真正点播放时才绑定。
+     * 服务暂停满 1 分钟自释放后回到 false。
+     */
+    private var serviceBound = false
+
     /** 服务当前应播放的曲目 key，旧曲目的快照/结束/错误事件直接忽略 */
     private var expectedTrackKey: String? = null
 
@@ -112,6 +118,14 @@ object MusicPlayerController {
 
     /** 接回/恢复后给服务留的启动宽限期，期内不把“未播放”误判为直链失效 */
     private var inactiveRetryNotBeforeMs = 0L
+
+    /** 歌词是否可见（歌词页/灵动岛歌词）：可见才 30fps 逐字刷新，关掉降到 2fps */
+    @Volatile var lyricsVisible: Boolean = false
+        private set
+
+    fun setLyricsVisible(visible: Boolean) {
+        lyricsVisible = visible
+    }
 
     /** 位置插值锚点：快照每秒到一次，歌词逐字靠本地插值平滑推进 */
     private var anchorPositionMs = 0L
@@ -160,6 +174,7 @@ object MusicPlayerController {
     @Volatile private var appContextRef: Context? = null
     @Volatile private var lastSaveMs = 0L
     @Volatile private var crashGuardInstalled = false
+    @Volatile private var trimCallbackRegistered = false
 
     /**
      * 全局兜底：音乐模块后台线程（登录/续期/取址等）的未捕获异常
@@ -219,6 +234,33 @@ object MusicPlayerController {
             installCrashGuard()
             val appContext = context.applicationContext
             appContextRef = appContext
+            // 系统内存吃紧时先清封面图片缓存保游戏进程，播放与歌词不受影响
+            if (!trimCallbackRegistered) {
+                trimCallbackRegistered = true
+                appContext.registerComponentCallbacks(
+                    object : android.content.ComponentCallbacks2 {
+                        override fun onTrimMemory(level: Int) {
+                            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                                CrashLog.breadcrumb("trim memory level=$level, clear image cache")
+                                runCatching {
+                                    coil3.SingletonImageLoader.get(appContext)
+                                        .memoryCache?.clear()
+                                }
+                            }
+                        }
+                        override fun onConfigurationChanged(
+                            newConfig: android.content.res.Configuration
+                        ) {}
+                        @Deprecated("Deprecated in Java")
+                        override fun onLowMemory() {
+                            runCatching {
+                                coil3.SingletonImageLoader.get(appContext)
+                                    .memoryCache?.clear()
+                            }
+                        }
+                    }
+                )
+            }
             // 登录凭证只存应用私有目录
             DangoMusic.init(File(appContext.filesDir, "dango_music"))
             val prefs = appContext.getSharedPreferences("dango_music", Context.MODE_PRIVATE)
@@ -233,8 +275,6 @@ object MusicPlayerController {
             } ?: MusicPlayMode.SEQUENCE
             islandEnabled = prefs.safeBoolean("island_enabled", true)
             islandLyricsEnabled = prefs.safeBoolean("island_lyrics", true)
-            FoliaSources.init(appContext)
-            ExtraSourcePrefs.init(appContext)
 
             val playbackClient = MusicPlaybackClient(
                 context = appContext,
@@ -255,16 +295,41 @@ object MusicPlayerController {
                     CrashLog.breadcrumb("music service disconnected")
                     isPlaying = false
                     isBuffering = false
+                },
+                onIdleShutdown = {
+                    // 服务暂停满 1 分钟自释放进程：解绑，避免绑定把进程拉回来驻留
+                    CrashLog.breadcrumb("music service idle shutdown, unbind")
+                    wantPlay = false
+                    isPlaying = false
+                    isBuffering = false
+                    mediaReady = false
+                    adoptedServiceTrack = false
+                    serviceBound = false
+                    runCatching { savePlaybackState() }
+                    runCatching { client?.unbind() }
                 }
             )
             client = playbackClient
-            playbackClient.bind()
-            syncPlayModeToService()
+            // 默认不启动 :music：没打开播放/没点播放就不占内存。
+            // 只有音乐进程已经在跑（上次播放中游戏被杀等）才绑定对账，
+            // 且对账后强制暂停，默认关状态，不自动播放。
             initialized = true
             startTicker()
-            // 播放记忆恢复：先恢复队列，等服务首个快照对账后再决定接回还是重新取址
             runCatching { restorePlaybackState() }
                 .onFailure { Logger.warning("DangoMusic", "restore state failed: ${it.javaClass.simpleName}") }
+            if (isMusicProcessRunning(appContext)) {
+                CrashLog.breadcrumb("music process already running, bind to reconcile (paused)")
+                awaitingFirstSnapshot = true
+                ensureServiceBound()
+                val gen = generation
+                snapshotFallbackJob?.cancel()
+                snapshotFallbackJob = scope.launch {
+                    delay(1500)
+                    if (awaitingFirstSnapshot && gen == generation) {
+                        awaitingFirstSnapshot = false
+                    }
+                }
+            }
             true
         } catch (t: Throwable) {
             Logger.warning("DangoMusic", "init failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -275,6 +340,20 @@ object MusicPlayerController {
             false
         }
     }
+
+    /** 用户真正要播放时才启动并绑定 :music 服务（懒启动，不播放不占内存）。 */
+    private fun ensureServiceBound() {
+        val playbackClient = client ?: return
+        if (serviceBound) return
+        serviceBound = true
+        playbackClient.bind()
+        syncPlayModeToService()
+    }
+
+    private fun isMusicProcessRunning(context: Context): Boolean = runCatching {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        manager?.runningAppProcesses?.any { it.processName.endsWith(":music") } == true
+    }.getOrDefault(false)
 
     /**
      * 退出游戏时调用：保存队列、暂停服务、解绑并清 UI 状态。
@@ -294,8 +373,11 @@ object MusicPlayerController {
             loadJob = null
             lyricsJob = null
             snapshotFallbackJob = null
-            runCatching { client?.pause() }
-            runCatching { client?.unbind() }
+            if (serviceBound) {
+                runCatching { client?.pause() }
+                runCatching { client?.unbind() }
+            }
+            serviceBound = false
             client = null
             initialized = false
             queue = emptyList()
@@ -336,7 +418,7 @@ object MusicPlayerController {
                     lastSaveMs = nowMs
                     runCatching { savePlaybackState() }
                 }
-                delay(33)
+                delay(if (isPlaying && lyricsVisible) 33L else 500L)
             }
         }
     }
@@ -365,21 +447,16 @@ object MusicPlayerController {
                 mediaReady = true
                 adoptedServiceTrack = true
                 retriedResolveAfterAdopt = false
-                wantPlay = pendingRestoreWasPlaying
+                // 默认关：重进游戏不自动播放，接回后强制暂停在当前位置
+                wantPlay = false
                 applySnapshot(snapshot)
+                isPlaying = false
+                isBuffering = false
+                if (snapshot.isPlaying) client?.pause()
                 loadLyrics(track, generation)
-                if (pendingRestoreWasPlaying && !snapshot.isPlaying) {
-                    inactiveRetryNotBeforeMs = SystemClock.elapsedRealtime() + 2000L
-                    client?.resume()
-                }
-            } else if (track != null) {
-                // 服务里没有这首（或已过期）：按旧逻辑重新取址恢复
-                loadTrack(
-                    track,
-                    resumePositionMs = pendingRestorePositionMs,
-                    autoPlay = pendingRestoreWasPlaying
-                )
             }
+            // 服务里是别的曲目：不打断也不自动播，队列 UI 保持恢复状态，
+            // 用户点播放时重新取址加载当前曲目
             return
         }
         // 只认当前曲目的快照，旧曲目/无关状态直接忽略
@@ -453,6 +530,7 @@ object MusicPlayerController {
     }
 
     private fun syncPlayModeToService() {
+        if (!serviceBound) return
         val playbackClient = client ?: return
         playbackClient.setShuffle(playMode == MusicPlayMode.SHUFFLE)
         playbackClient.setRepeatMode(
@@ -496,6 +574,7 @@ object MusicPlayerController {
             if (isPlaying || loadJob?.isActive == true) return
             if (mediaReady && !isAtTrackEnd()) {
                 wantPlay = true
+                ensureServiceBound()
                 inactiveRetryNotBeforeMs = SystemClock.elapsedRealtime() + 2000L
                 client?.resume()
                 return
@@ -552,6 +631,7 @@ object MusicPlayerController {
         CrashLog.breadcrumb("load track source=${track.source.key}")
         runCatching { savePlaybackState() }
         val playbackClient = client ?: return
+        ensureServiceBound()
         val gen = ++generation
         loadJob?.cancel()
         lyricsJob?.cancel()
@@ -662,13 +742,14 @@ object MusicPlayerController {
         runCatching {
             if (isPlaying) {
                 wantPlay = false
-                playbackClient.pause()
+                if (serviceBound) playbackClient.pause()
                 isPlaying = false
                 setAnchor(positionMs)
                 runCatching { savePlaybackState() }
             } else {
                 wantPlay = true
                 if (mediaReady && !isAtTrackEnd()) {
+                    ensureServiceBound()
                     inactiveRetryNotBeforeMs = SystemClock.elapsedRealtime() + 2000L
                     playbackClient.resume()
                 } else {
@@ -699,7 +780,7 @@ object MusicPlayerController {
                         // 顺序播放到队尾自动停止
                         isPlaying = false
                         isBuffering = false
-                        client?.pause()
+                        if (serviceBound) client?.pause()
                         return
                     }
                 } else queueIndex + 1
@@ -737,7 +818,7 @@ object MusicPlayerController {
             pendingSeekMs = target
             return
         }
-        runCatching { client?.seekTo(target) }
+        if (serviceBound) runCatching { client?.seekTo(target) }
         runCatching { savePlaybackState() }
     }
 
@@ -850,26 +931,18 @@ object MusicPlayerController {
         queueIndex = index
         durationMs = tracks[index].durationMs
         setAnchor(position)
-        wantPlay = wasPlaying
+        // 默认关：只恢复队列和进度，不自动播放、不启动音乐进程；
+        // 用户点播放后从保存进度续播
+        wantPlay = false
+        isPlaying = false
+        isBuffering = false
+        mediaReady = false
         pendingRestorePositionMs = position
-        pendingRestoreWasPlaying = wasPlaying
-        awaitingFirstSnapshot = true
+        pendingRestoreWasPlaying = false
+        awaitingFirstSnapshot = false
         CrashLog.breadcrumb(
-            "restore playback queue=${tracks.size} index=$index wasPlaying=$wasPlaying"
+            "restore playback queue=${tracks.size} index=$index wasPlaying=$wasPlaying (default paused)"
         )
-        syncPlayModeToService()
-        // 服务快照超时未到：兜底重新取址恢复，不无限等待
-        val gen = generation
-        snapshotFallbackJob?.cancel()
-        snapshotFallbackJob = scope.launch {
-            delay(1500)
-            if (awaitingFirstSnapshot && gen == generation) {
-                awaitingFirstSnapshot = false
-                currentTrack?.let {
-                    loadTrack(it, resumePositionMs = position, autoPlay = wasPlaying)
-                }
-            }
-        }
     }
 
     fun stop() {
@@ -881,7 +954,7 @@ object MusicPlayerController {
         mediaReady = false
         expectedTrackKey = null
         pendingSeekMs = null
-        runCatching { client?.stop() }
+        if (serviceBound) runCatching { client?.stop() }
         isPlaying = false
         isBuffering = false
         setAnchor(0L)

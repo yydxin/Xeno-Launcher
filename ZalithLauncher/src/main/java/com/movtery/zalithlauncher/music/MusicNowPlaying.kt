@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -90,6 +91,11 @@ internal fun MusicNowPlayingPage(
     LaunchedEffect(Unit) {
         CrashLog.breadcrumb("open now playing lyrics=${controller.lyrics?.lines?.size ?: -1}")
     }
+    // 歌词页可见才逐字 30fps 刷新，离开页面立即降频
+    DisposableEffect(Unit) {
+        controller.setLyricsVisible(true)
+        onDispose { controller.setLyricsVisible(false) }
+    }
 
     if (track == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -106,7 +112,7 @@ internal fun MusicNowPlayingPage(
             verticalArrangement = Arrangement.Center
         ) {
             AsyncImage(
-                model = coverRequest(track.coverUrl),
+                model = coverRequest(track.coverUrl, sizePx = 512),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(260.dp).clip(RoundedCornerShape(18.dp))
@@ -401,6 +407,11 @@ fun MusicSongCard(
     var expanded by remember { mutableStateOf(false) }
     val visible = controller.islandEnabled && !panelOpen && track != null &&
         (controller.isPlaying || controller.isBuffering)
+    // 灵动岛歌词可见时同样需要逐字刷新；隐藏/关歌词时降频
+    DisposableEffect(visible, controller.islandLyricsEnabled) {
+        controller.setLyricsVisible(visible && controller.islandLyricsEnabled)
+        onDispose { controller.setLyricsVisible(false) }
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -421,7 +432,7 @@ fun MusicSongCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
-                        model = coverRequest(track.coverUrl),
+                        model = coverRequest(track.coverUrl, sizePx = 128),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(36.dp).clip(CircleShape)

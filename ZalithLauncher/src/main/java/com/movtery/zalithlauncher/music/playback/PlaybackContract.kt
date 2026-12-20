@@ -85,6 +85,9 @@ object PlaybackContract {
     /** 当前曲目播放结束；队列推进由客户端（队列所有者）决定，服务不自动切歌 */
     const val MSG_TRACK_ENDED = 102
 
+    /** 服务暂停满 1 分钟自释放进程前通知客户端解绑，避免绑定把进程拉回来 */
+    const val MSG_IDLE_SHUTDOWN = 103
+
     const val KEY_QUEUE = "queue"
     const val KEY_INDEX = "index"
     const val KEY_POSITION_MS = "position_ms"

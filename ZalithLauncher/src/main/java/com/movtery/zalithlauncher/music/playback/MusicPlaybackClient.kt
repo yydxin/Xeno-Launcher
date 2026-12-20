@@ -44,7 +44,8 @@ class MusicPlaybackClient(
     private val onSnapshot: (PlaybackSnapshot) -> Unit,
     private val onTrackEnded: (trackId: String?) -> Unit = {},
     private val onError: (message: String, trackId: String?) -> Unit = { _, _ -> },
-    private val onDisconnected: () -> Unit = {}
+    private val onDisconnected: () -> Unit = {},
+    private val onIdleShutdown: () -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     private var serviceMessenger: Messenger? = null
@@ -60,6 +61,7 @@ class MusicPlaybackClient(
                 onSnapshot(PlaybackSnapshot.fromBundle(msg.data ?: Bundle()))
             PlaybackContract.MSG_TRACK_ENDED ->
                 onTrackEnded(msg.data?.getString(PlaybackContract.KEY_TRACK_ID))
+            PlaybackContract.MSG_IDLE_SHUTDOWN -> onIdleShutdown()
             PlaybackContract.MSG_ERROR ->
                 onError(
                     msg.data?.getString(PlaybackContract.KEY_ERROR_MESSAGE) ?: "播放失败",

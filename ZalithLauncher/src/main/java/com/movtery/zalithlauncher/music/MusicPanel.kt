@@ -103,13 +103,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import me.sorihiko.dango.music.AudioQuality
-import me.sorihiko.dango.music.BodianLogin
-import me.sorihiko.dango.music.ExtraSourcePrefs
-import me.sorihiko.dango.music.QishuiLogin
-import me.sorihiko.dango.music.FnMusicSource
-import me.sorihiko.dango.music.FoliaSources
-import me.sorihiko.dango.music.LocalMusicSource
-import me.sorihiko.dango.music.NavidromeSource
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NativeAccounts
@@ -128,14 +121,16 @@ internal enum class MusicPage { HOME, SEARCH, CHARTS, MY_PLAYLISTS, PLAYLIST, AR
  * 异常 URL 直接返回 null 显示占位背景。
  */
 @Composable
-internal fun coverRequest(url: String?): ImageRequest? {
+internal fun coverRequest(url: String?, sizePx: Int = 256): ImageRequest? {
     val clean = url?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") || it.startsWith("content://") || it.startsWith("file://") }
         ?: return null
     val context = LocalContext.current
-    return remember(clean) {
+    // 降采样：列表封面 256px 约 256KB/张（原 400px 约 640KB），
+    // 游戏进程里歌单滑动不再堆大图；正在播放大图才用 512px
+    return remember(clean, sizePx) {
         ImageRequest.Builder(context)
             .data(clean)
-            .size(Size(400, 400))
+            .size(Size(sizePx, sizePx))
             .build()
     }
 }
@@ -144,33 +139,18 @@ internal fun sourceLabel(source: MusicSource): String = when (source) {
     MusicSource.NETEASE -> "网易云音乐"
     MusicSource.QQ -> "QQ音乐"
     MusicSource.KUGOU -> "酷狗音乐"
-    MusicSource.NAVIDROME -> "Navidrome"
-    MusicSource.LOCAL -> "本地音乐"
-    MusicSource.FNMUSIC -> "飞牛音乐"
-    MusicSource.QISHUI -> "汽水音乐"
-    MusicSource.BODIAN -> "波点音乐"
 }
 
 internal fun sourceShortLabel(source: MusicSource): String = when (source) {
     MusicSource.NETEASE -> "网易云"
     MusicSource.QQ -> "QQ"
     MusicSource.KUGOU -> "酷狗"
-    MusicSource.NAVIDROME -> "Navidrome"
-    MusicSource.LOCAL -> "本地"
-    MusicSource.FNMUSIC -> "飞牛"
-    MusicSource.QISHUI -> "汽水"
-    MusicSource.BODIAN -> "波点"
 }
 
 internal fun sourceIcon(source: MusicSource): Int = when (source) {
     MusicSource.NETEASE -> R.drawable.ic_source_netease
     MusicSource.QQ -> R.drawable.ic_source_qq
     MusicSource.KUGOU -> R.drawable.ic_source_kugou
-    MusicSource.NAVIDROME -> R.drawable.ic_source_navidrome
-    MusicSource.LOCAL -> R.drawable.ic_source_local
-    MusicSource.FNMUSIC -> R.drawable.ic_source_fnmusic
-    MusicSource.QISHUI -> R.drawable.ic_source_qishui
-    MusicSource.BODIAN -> R.drawable.ic_source_bodian
 }
 
 /**
@@ -218,14 +198,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
     var selectedArtistId by remember { mutableStateOf<String?>(null) }
     var showLogin by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showConfig by remember { mutableStateOf(false) }
-    val openLogin: () -> Unit = {
-        when (controller.source) {
-            MusicSource.NAVIDROME, MusicSource.FNMUSIC -> showConfig = true
-            MusicSource.LOCAL -> {}
-            else -> showLogin = true
-        }
-    }
+    val openLogin: () -> Unit = { showLogin = true }
     var accountVersion by remember { mutableStateOf(0) }
 
     val source = controller.source
@@ -317,13 +290,6 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                     CrashLog.breadcrumb("logout source=${source.key}")
                     when (source) {
                         MusicSource.NETEASE -> NeteaseApi.logout()
-                        MusicSource.NAVIDROME -> FoliaSources.clearNavidrome()
-                        MusicSource.FNMUSIC -> Thread {
-                            runCatching { FnMusicSource.logout() }
-                        }.apply { isDaemon = true; start() }
-                        MusicSource.QISHUI -> ExtraSourcePrefs.clearQishui()
-                        MusicSource.BODIAN -> ExtraSourcePrefs.clearBodian()
-                        MusicSource.LOCAL -> {}
                         else -> NativeAccounts.logout(source)
                     }
                     accountVersion++
@@ -415,17 +381,6 @@ fun MusicPanel(modifier: Modifier = Modifier) {
     if (showSettings) {
         MusicSettingsDialog(onDismiss = { showSettings = false })
     }
-    if (showConfig) {
-        ServerConfigDialog(
-            source = source,
-            onDismiss = { showConfig = false },
-            onSuccess = {
-                CrashLog.breadcrumb("server config saved source=${source.key}")
-                showConfig = false
-                accountVersion++
-            }
-        )
-    }
     if (showLogin) {
         MusicLoginDialog(
             initialSource = source,
@@ -481,25 +436,6 @@ private fun AccountSection(
                             NeteaseApi.nickname.ifBlank { "网易云用户" } to NeteaseApi.avatarUrl
                         }
                     }
-                    MusicSource.NAVIDROME ->
-                        if (FoliaSources.navidromeConfigured) {
-                            FoliaSources.navidromeUser to ""
-                        } else null
-                    MusicSource.FNMUSIC ->
-                        if (FoliaSources.fnConfigured) {
-                            FoliaSources.fnUser.ifBlank { "飞牛用户" } to ""
-                        } else null
-                    MusicSource.LOCAL -> "本地音乐库（${LocalMusicSource.trackCount()} 首）" to ""
-                    MusicSource.QISHUI ->
-                        if (ExtraSourcePrefs.qishuiLoggedIn) {
-                            ExtraSourcePrefs.qishuiNickname.ifBlank { "汽水用户" } to
-                                ExtraSourcePrefs.qishuiAvatar
-                        } else null
-                    MusicSource.BODIAN ->
-                        if (ExtraSourcePrefs.bodianLoggedIn) {
-                            ExtraSourcePrefs.bodianNickname.ifBlank { "波点用户" } to
-                                ExtraSourcePrefs.bodianAvatar
-                        } else null
                     else -> NativeAccounts.get(source)?.let {
                         it.nickname.ifBlank { "已登录" } to it.avatarUrl
                     }
@@ -519,13 +455,7 @@ private fun AccountSection(
             Icon(painterResource(R.drawable.ic_login), contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                when (source) {
-                    MusicSource.NAVIDROME -> "配置 Navidrome 服务器"
-                    MusicSource.FNMUSIC -> "登录飞牛音乐"
-                    MusicSource.QISHUI -> "扫码登录汽水（抖音 App）"
-                    MusicSource.BODIAN -> "扫码登录波点音乐"
-                    else -> "扫码登录${sourceLabel(source)}"
-                },
+                "扫码登录${sourceLabel(source)}",
                 fontSize = 12.sp
             )
         }
@@ -552,35 +482,12 @@ private fun AccountSection(
                 Text(nickname.orEmpty(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sourceLabel(source), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (source != MusicSource.LOCAL) {
-                IconButton(onClick = onLogout, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_exit_to_app),
-                        contentDescription = if (source == MusicSource.NAVIDROME) {
-                            "清除服务器配置"
-                        } else "退出登录",
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-        }
-        if (source == MusicSource.LOCAL) {
-            val context = LocalContext.current
-            val permission = if (Build.VERSION.SDK_INT >= 33) {
-                Manifest.permission.READ_MEDIA_AUDIO
-            } else Manifest.permission.READ_EXTERNAL_STORAGE
-            val launcher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) {
-                LocalMusicSource.invalidate()
-                onRefresh()
-            }
-            val granted = context.checkSelfPermission(permission) ==
-                PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                TextButton(onClick = { launcher.launch(permission) }) {
-                    Text("授予读取本地音乐权限", fontSize = 12.sp)
-                }
+            IconButton(onClick = onLogout, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_exit_to_app),
+                    contentDescription = "退出登录",
+                    modifier = Modifier.size(17.dp)
+                )
             }
         }
     }
@@ -769,7 +676,7 @@ private fun PlaylistDetailPage(
         tracks = null
         error = null
         val result = ioCatching { MusicSources.api(source).playlistTracks(playlist.id) }
-        result.onSuccess { tracks = it.take(2000) }
+        result.onSuccess { tracks = it.take(1000) }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -1443,8 +1350,6 @@ internal fun MusicLoginDialog(
         runCatching {
             when (effectSource) {
                 MusicSource.NETEASE -> NeteaseLogin.start()
-                MusicSource.QISHUI -> QishuiLogin.start()
-                MusicSource.BODIAN -> BodianLogin.start()
                 else -> NativeLogin.start(effectSource)
             }
         }.onFailure {
@@ -1458,16 +1363,6 @@ internal fun MusicLoginDialog(
                     MusicSource.NETEASE -> {
                         state = NeteaseLogin.state
                         qrBytes = NeteaseLogin.qrImage
-                    }
-                    MusicSource.QISHUI -> {
-                        state = QishuiLogin.state
-                        qrBytes = QishuiLogin.qrImage
-                        message = QishuiLogin.message
-                    }
-                    MusicSource.BODIAN -> {
-                        state = BodianLogin.state
-                        qrBytes = BodianLogin.qrImage
-                        message = BodianLogin.message
                     }
                     else -> {
                         state = NativeLogin.state
@@ -1487,8 +1382,6 @@ internal fun MusicLoginDialog(
                 runCatching {
                     when (effectSource) {
                         MusicSource.NETEASE -> NeteaseLogin.cancel()
-                        MusicSource.QISHUI -> QishuiLogin.cancel()
-                        MusicSource.BODIAN -> BodianLogin.cancel()
                         else -> NativeLogin.cancel()
                     }
                 }
@@ -1516,7 +1409,7 @@ internal fun MusicLoginDialog(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(MusicSource.NETEASE, MusicSource.QQ, MusicSource.KUGOU, MusicSource.QISHUI, MusicSource.BODIAN).forEach { entry ->
+                listOf(MusicSource.NETEASE, MusicSource.QQ, MusicSource.KUGOU).forEach { entry ->
                     val selected = entry == loginSource
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -1549,7 +1442,7 @@ internal fun MusicLoginDialog(
                 verticalAlignment = Alignment.Top
             ) {
                 QrCodeBox(
-                    title = if (loginSource == MusicSource.QISHUI) "用抖音 App 扫码登录汽水" else "用${sourceLabel(loginSource)} App 扫码",
+                    title = "用${sourceLabel(loginSource)} App 扫码",
                     bytes = qrBytes,
                     state = state
                 )
@@ -1600,7 +1493,7 @@ internal fun MusicLoginDialog(
                                 count
                             }.getOrDefault(0)
                             saveMessage = if (saved > 0) {
-                                "二维码已保存到相册，打开${if (loginSource == MusicSource.QISHUI) "抖音" else sourceLabel(loginSource)} App 扫相册登录"
+                                "二维码已保存到相册，打开${sourceLabel(loginSource)} App 扫相册登录"
                             } else "保存失败，请重试"
                             Toast.makeText(context, saveMessage, Toast.LENGTH_LONG).show()
                         }
@@ -1782,99 +1675,6 @@ private fun MusicSettingsDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("完成") }
-        }
-    )
-}
-
-@Composable
-private fun ServerConfigDialog(
-    source: MusicSource,
-    onDismiss: () -> Unit,
-    onSuccess: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var server by remember(source) {
-        mutableStateOf(
-            if (source == MusicSource.NAVIDROME) FoliaSources.navidromeServer
-            else FoliaSources.fnServer
-        )
-    }
-    var username by remember(source) {
-        mutableStateOf(
-            if (source == MusicSource.NAVIDROME) FoliaSources.navidromeUser
-            else FoliaSources.fnUser
-        )
-    }
-    var password by remember(source) {
-        mutableStateOf(
-            if (source == MusicSource.NAVIDROME) FoliaSources.navidromePassword else ""
-        )
-    }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(sourceLabel(source)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (source == MusicSource.NAVIDROME) {
-                        "填写你自己的 Navidrome 服务器地址和账号（凭据只保存在应用私有目录）"
-                    } else {
-                        "填写飞牛 NAS 地址（局域网 IP、域名或 FN ID）和账号（凭据只保存在应用私有目录）"
-                    },
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = server, onValueChange = { server = it },
-                    label = { Text("服务器地址") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = username, onValueChange = { username = it },
-                    label = { Text("用户名") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it },
-                    label = { Text("密码") }, singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                error?.let {
-                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !busy && server.isNotBlank() && username.isNotBlank(),
-                onClick = {
-                    busy = true
-                    error = null
-                    scope.launch {
-                        val result = ioCatching {
-                                if (source == MusicSource.NAVIDROME) {
-                                    FoliaSources.navidromeServer = server
-                                    FoliaSources.navidromeUser = username
-                                    FoliaSources.navidromePassword = password
-                                    check(NavidromeSource.testConnection()) {
-                                        "连接失败：检查服务器地址、账号和密码"
-                                    }
-                                } else {
-                                    FnMusicSource.login(server, username, password)
-                                }
-                        }
-                        busy = false
-                        result.onSuccess { onSuccess() }
-                            .onFailure { error = it.message ?: "连接失败" }
-                    }
-                }
-            ) { Text(if (busy) "连接中…" else "保存并连接") }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") }
         }
     )
 }

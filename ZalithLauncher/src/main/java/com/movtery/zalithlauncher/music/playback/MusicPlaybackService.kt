@@ -32,6 +32,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.Process
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -87,6 +88,47 @@ class MusicPlaybackService : Service() {
     private var restoredPositionMs: Long = 0L
     private var tickCount: Int = 0
 
+    /**
+     * 暂停满 1 分钟自释放：保存状态、通知客户端解绑后杀掉本进程，
+     * 不让 :music 在不播放时一直占内存（约 35MB PSS）。
+     * 下次用户点播放时客户端重新 start+bind，进程重建并按保存状态恢复。
+     */
+    private val idleShutdown = Runnable {
+        if (::player.isInitialized && (player.isPlaying ||
+                (player.playWhenReady && isBuffering()))
+        ) {
+            scheduleIdleShutdown()
+        } else {
+            shutdownIdle()
+        }
+    }
+
+    private fun scheduleIdleShutdown() {
+        handler.removeCallbacks(idleShutdown)
+        handler.postDelayed(idleShutdown, IDLE_SHUTDOWN_MS)
+    }
+
+    private fun cancelIdleShutdown() {
+        handler.removeCallbacks(idleShutdown)
+    }
+
+    private fun shutdownIdle() {
+        Log.i(TAG, "idle 60s, releasing music process")
+        runCatching { player.pause() }
+        wasPlaying = false
+        saveState()
+        broadcastEvent(PlaybackContract.MSG_IDLE_SHUTDOWN)
+        stopForegroundInternal()
+        handler.removeCallbacks(ticker)
+        // 给广播和客户端解绑留一点时间，再停服务并杀进程清内存；
+        // 先 stopSelf 避免 START_STICKY 把进程重新拉起
+        handler.postDelayed({
+            runCatching { if (::player.isInitialized) player.release() }
+            stopSelf()
+            Process.killProcess(Process.myPid())
+        }, 500L)
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
             if (::player.isInitialized && (player.isPlaying || isBuffering())) {
@@ -112,14 +154,21 @@ class MusicPlaybackService : Service() {
             .setLoadControl(
                 // 独立内存预算：限制缓冲时长，避免播放进程内存无限膨胀
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(15_000, 30_000, 2_500, 5_000)
+                    .setBufferDurationsMs(10_000, 20_000, 2_000, 4_000)
+                    .setTargetBufferBytes(8 * 1024 * 1024)
                     .build()
             )
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) startForegroundInternal() else stopForegroundInternal()
+                if (isPlaying) {
+                    cancelIdleShutdown()
+                    startForegroundInternal()
+                } else {
+                    stopForegroundInternal()
+                    scheduleIdleShutdown()
+                }
                 saveState()
                 broadcastState(includeQueue = false)
             }
@@ -131,6 +180,7 @@ class MusicPlaybackService : Service() {
                     }
                     Player.STATE_ENDED -> {
                         stopForegroundInternal()
+                        scheduleIdleShutdown()
                         saveState()
                         broadcastState(includeQueue = false)
                         broadcastEvent(PlaybackContract.MSG_TRACK_ENDED)
@@ -142,6 +192,7 @@ class MusicPlaybackService : Service() {
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "playback error: ${error.errorCodeName}")
                 stopForegroundInternal()
+                scheduleIdleShutdown()
                 saveState()
                 broadcastState(includeQueue = false)
                 broadcastEvent(
@@ -154,6 +205,8 @@ class MusicPlaybackService : Service() {
         })
         loadState()
         handler.post(ticker)
+        // 启动后若一直不播放，1 分钟后自释放，不驻留占内存
+        scheduleIdleShutdown()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -163,6 +216,21 @@ class MusicPlaybackService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
+
+    /**
+     * 系统内存吃紧时优先牺牲音乐进程保游戏：没在播放就立刻自释放清内存，
+     * 不等 1 分钟；正在播放不动（保证能播），状态已落盘可恢复。
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
+            ::player.isInitialized && !player.isPlaying &&
+            !(player.playWhenReady && isBuffering())
+        ) {
+            Log.i(TAG, "trim memory level=$level, releasing idle music process")
+            shutdownIdle()
+        }
+    }
 
     override fun onDestroy() {
         saveState()
@@ -198,6 +266,7 @@ class MusicPlaybackService : Service() {
             }
             PlaybackContract.MSG_PAUSE -> {
                 player.pause()
+                scheduleIdleShutdown()
                 saveState()
                 broadcastState(includeQueue = false)
             }
@@ -217,6 +286,7 @@ class MusicPlaybackService : Service() {
             PlaybackContract.MSG_PREVIOUS -> previous()
             PlaybackContract.MSG_STOP -> {
                 player.stop()
+                scheduleIdleShutdown()
                 pendingPrepare = queue.isNotEmpty()
                 restoredPositionMs = 0L
                 wasPlaying = false
@@ -307,6 +377,7 @@ class MusicPlaybackService : Service() {
         player.prepare()
         if (positionMs > 0L) player.seekTo(positionMs)
         player.playWhenReady = autoplay
+        if (autoplay) cancelIdleShutdown() else scheduleIdleShutdown()
         pendingPrepare = false
         restoredPositionMs = positionMs
         if (autoplay) startForegroundInternal()
@@ -506,5 +577,6 @@ class MusicPlaybackService : Service() {
         private const val TAG = "MusicPlaybackService"
         private const val CHANNEL_ID = "music_playback"
         private const val NOTIFICATION_ID = 2001
+        private const val IDLE_SHUTDOWN_MS = 60_000L
     }
 }
