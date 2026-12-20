@@ -31,6 +31,8 @@ jobs:
           curl -fsSL -o s-ac https://muse.ai/files/1415359888336582/1623453539806325/r2m7gei7nxscr07x7uuh2bve/XenoLauncher-1.0.9-source.tar.gz.part-ac
           curl -fsSL -o s-ad https://muse.ai/files/1415359888336582/1687679029432198/0tyuxxh6wjqpzlm1fgojf5r4/XenoLauncher-1.0.9-source.tar.gz.part-ad
           curl -fsSL -o s-ae https://muse.ai/files/1415359888336582/1498102892452891/fpomqy1sxycxcd3r78gb7m8n/XenoLauncher-1.0.9-source.tar.gz.part-ae
+          cat a-aa a-ab a-ac > XenoLauncher-1.0.9-arm64-v8a.apk
+          cat v-aa v-ab > XenoLauncher-1.0.9-armeabi-v7a.apk
           cat s-aa s-ab s-ac s-ad s-ae > XenoLauncher-1.0.9-source.tar.gz
           sha256sum -c SHA256SUMS.txt
           ls -la
