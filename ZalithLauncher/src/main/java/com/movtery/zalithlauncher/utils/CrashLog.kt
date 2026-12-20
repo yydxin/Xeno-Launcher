@@ -33,7 +33,9 @@ import java.util.Locale
  * - 面包屑：音乐模块最近约 100 条操作（只记动作名/音源/页面，不记账号、
  *   cookie、token、搜索关键词等隐私），同步落盘，崩溃时一并写入日志，
  *   正常退出也保留最近一份。
- * - 导出：把全部崩溃日志+面包屑+原生日志尾部合并成一个 txt，
+ * - 系统退出原因：见 [ExitReasonCollector]，补进程被杀/native 崩溃等
+ *   Java 层抓不到的死因，与本日志同目录、导出时一并合并。
+ * - 导出：把全部崩溃日志+退出原因+面包屑+原生日志尾部合并成一个 txt，
  *   保存到 Download/XenoLauncher/，用户可直接把该文件发回定位问题。
  */
 object CrashLog {
@@ -51,7 +53,8 @@ object CrashLog {
     private fun dir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { runCatching { mkdirs() } }
 
-    private fun processName(context: Context): String = runCatching {
+    /** 当前进程名（主进程为包名，其余为 包名:后缀），供 Application 按进程分流初始化。 */
+    fun processName(context: Context): String = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             Application.getProcessName()
         } else {
@@ -152,19 +155,30 @@ object CrashLog {
         }
     }
 
-    /** 最近一次崩溃时间（毫秒），无日志返回 null。 */
-    fun latestCrashTime(context: Context): Long? =
-        crashFiles(context).firstOrNull()?.lastModified()
+    /** 最近一次崩溃/进程死亡记录时间（毫秒），无日志返回 null。 */
+    fun latestCrashTime(context: Context): Long? {
+        val crash = crashFiles(context).firstOrNull()?.lastModified()
+        val exit = ExitReasonCollector.logFile(context)
+            .takeIf { it.isFile }?.lastModified()
+        return listOfNotNull(crash, exit).maxOrNull()
+    }
 
-    fun hasLogs(context: Context): Boolean = crashFiles(context).isNotEmpty()
+    fun hasLogs(context: Context): Boolean =
+        crashFiles(context).isNotEmpty() ||
+            ExitReasonCollector.logFile(context).isFile
 
     /**
      * 合并导出到 Download/XenoLauncher/xeno_crash_log_<时间>.txt。
      * 成功返回可读路径说明；无日志或失败返回 null（调用方提示用户）。
      */
     fun export(context: Context): String? {
+        // 导出前同步补收集一次，确保最近一次进程死亡（被杀/native 崩溃）已落盘；
+        // 没有 Java 崩溃文件时也不能直接返回，否则退出原因与原生日志都被挡住
+        ExitReasonCollector.collect(context)
         val files = crashFiles(context)
-        if (files.isEmpty()) return null
+        val exitFile = ExitReasonCollector.logFile(context).takeIf { it.isFile }
+        val traceFiles = ExitReasonCollector.traceFiles(context).take(3)
+        if (files.isEmpty() && exitFile == null && traceFiles.isEmpty()) return null
         val now = Date()
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now)
         val fileName = "xeno_crash_log_$stamp.txt"
@@ -174,6 +188,17 @@ object CrashLog {
             appendLine("Crash files: ${files.size}")
             appendLine()
             files.forEach { f ->
+                appendLine("==================== ${f.name} ====================")
+                appendLine(runCatching { f.readText() }.getOrDefault("(read failed)"))
+                appendLine()
+            }
+            // 系统退出原因：进程被杀/native 崩溃/ANR 的死因记录
+            exitFile?.let { f ->
+                appendLine("==================== exit_reasons.log ====================")
+                appendLine(runCatching { f.readText() }.getOrDefault("(read failed)"))
+                appendLine()
+            }
+            traceFiles.forEach { f ->
                 appendLine("==================== ${f.name} ====================")
                 appendLine(runCatching { f.readText() }.getOrDefault("(read failed)"))
                 appendLine()

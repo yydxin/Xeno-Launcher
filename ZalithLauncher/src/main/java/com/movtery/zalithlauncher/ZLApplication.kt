@@ -47,6 +47,7 @@ import com.movtery.zalithlauncher.setting.loadAllSettings
 import com.movtery.zalithlauncher.ui.activities.showFatalError
 import com.movtery.zalithlauncher.ui.activities.showLauncherCrash
 import com.movtery.zalithlauncher.utils.CrashLog
+import com.movtery.zalithlauncher.utils.ExitReasonCollector
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.TLSSecurity
@@ -64,8 +65,28 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     }
 
     override fun onCreate() {
-        // 崩溃日志捕获最先装（主进程与游戏进程都执行），记录后走原有流程
+        // 崩溃日志捕获最先装（所有进程都执行），记录后走原有流程
         CrashLog.install(this)
+
+        val processName = CrashLog.processName(this)
+        if (processName.endsWith(":music")) {
+            // 音乐进程只做最小初始化：路径 + 原生日志。
+            // 不初始化 MMKV/设置/Logger/TaskKeepAlive/DownloadLiveUpdate，
+            // 播放服务代码里也不要用它们（只用 android.util.Log），
+            // 否则独立进程的内存隔离没有意义。
+            runCatching {
+                GlobalContext = this@ZLApplication
+                refreshContext(this)
+                Fishnet.init(this, PathManager.DIR_NATIVE_LOGS.absolutePath)
+            }
+            super.onCreate()
+            return
+        }
+        if (processName == packageName) {
+            // 系统退出原因只在主进程收集，避免多进程重复追加同一份历史
+            ExitReasonCollector.collectAsync(this)
+        }
+
         runCatching {
             GlobalContext = this@ZLApplication
             TLSSecurity.install()

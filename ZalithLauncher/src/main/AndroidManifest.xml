@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16 Live Updates：提升型持续通知（状态栏胶囊），安装时授予 -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -200,6 +201,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
                 android:value="Running the game engine and maintaining game process" />
         </service>
+
+        <!-- 音乐播放服务：独立 :music 进程，与游戏进程隔离内存与崩溃影响 -->
+        <service
+            android:name=".music.playback.MusicPlaybackService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":music"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".terracotta.TerracottaVPNService"
