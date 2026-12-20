@@ -42,6 +42,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -53,6 +59,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,6 +90,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.sorihiko.dango.music.AudioQuality
+import me.sorihiko.dango.music.FnMusicSource
+import me.sorihiko.dango.music.FoliaSources
+import me.sorihiko.dango.music.LocalMusicSource
+import me.sorihiko.dango.music.NavidromeSource
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NativeAccounts
@@ -100,6 +111,9 @@ internal fun sourceLabel(source: MusicSource): String = when (source) {
     MusicSource.NETEASE -> "网易云音乐"
     MusicSource.QQ -> "QQ音乐"
     MusicSource.KUGOU -> "酷狗音乐"
+    MusicSource.NAVIDROME -> "Navidrome"
+    MusicSource.LOCAL -> "本地音乐"
+    MusicSource.FNMUSIC -> "飞牛音乐"
 }
 
 internal fun formatMs(ms: Long): String {
@@ -119,6 +133,15 @@ fun MusicPanel(modifier: Modifier = Modifier) {
     var selectedPlaylist by remember { mutableStateOf<NeteasePlaylist?>(null) }
     var selectedArtistId by remember { mutableStateOf<String?>(null) }
     var showLogin by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showConfig by remember { mutableStateOf(false) }
+    val openLogin: () -> Unit = {
+        when (controller.source) {
+            MusicSource.NAVIDROME, MusicSource.FNMUSIC -> showConfig = true
+            MusicSource.LOCAL -> {}
+            else -> showLogin = true
+        }
+    }
     var accountVersion by remember { mutableStateOf(0) }
 
     val source = controller.source
@@ -138,38 +161,44 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "网易云 · QQ音乐 · 酷狗",
+                text = "网易云 · QQ · 酷狗 · Navidrome · 本地 · 飞牛",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
 
-            // 音源切换
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                MusicSource.entries.forEach { entry ->
-                    val selected = entry == source
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable {
-                            controller.selectSource(context, entry)
-                            page = MusicPage.HOME
+            // 音源切换（两行，每行三个）
+            MusicSource.entries.chunked(3).forEach { rowEntries ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rowEntries.forEach { entry ->
+                        val selected = entry == source
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable {
+                                controller.selectSource(context, entry)
+                                page = MusicPage.HOME
+                            }
+                        ) {
+                            Text(
+                                text = when (entry) {
+                                    MusicSource.NETEASE -> "网易云"
+                                    MusicSource.QQ -> "QQ"
+                                    MusicSource.KUGOU -> "酷狗"
+                                    MusicSource.NAVIDROME -> "Navidrome"
+                                    MusicSource.LOCAL -> "本地"
+                                    MusicSource.FNMUSIC -> "飞牛"
+                                },
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                            )
                         }
-                    ) {
-                        Text(
-                            text = when (entry) {
-                                MusicSource.NETEASE -> "网易云"
-                                MusicSource.QQ -> "QQ"
-                                MusicSource.KUGOU -> "酷狗"
-                            },
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
                     }
                 }
+                Spacer(Modifier.height(4.dp))
             }
             Spacer(Modifier.height(8.dp))
 
@@ -186,19 +215,40 @@ fun MusicPanel(modifier: Modifier = Modifier) {
             AccountSection(
                 source = source,
                 accountVersion = accountVersion,
-                onLoginClick = { showLogin = true },
+                onLoginClick = openLogin,
                 onLogout = {
-                    if (source == MusicSource.NETEASE) NeteaseApi.logout()
-                    else NativeAccounts.logout(source)
+                    when (source) {
+                        MusicSource.NETEASE -> NeteaseApi.logout()
+                        MusicSource.NAVIDROME -> FoliaSources.clearNavidrome()
+                        MusicSource.FNMUSIC -> Thread { FnMusicSource.logout() }.start()
+                        MusicSource.LOCAL -> {}
+                        else -> NativeAccounts.logout(source)
+                    }
                     accountVersion++
-                }
+                },
+                onRefresh = { accountVersion++ }
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = "一起听歌：未配置 Firebase，暂不可用",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // 播放器设置按钮（原“一起听歌”文字位置）
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().clickable { showSettings = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_settings_filled),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("播放器设置", fontSize = 13.sp)
+                }
+            }
         }
 
         VerticalDivider()
@@ -223,7 +273,7 @@ fun MusicPanel(modifier: Modifier = Modifier) {
                         source = source,
                         accountVersion = accountVersion,
                         onOpen = { selectedPlaylist = it; page = MusicPage.PLAYLIST },
-                        onLoginClick = { showLogin = true }
+                        onLoginClick = openLogin
                     )
                     MusicPage.SEARCH -> SearchPage(
                         source = source,
@@ -261,6 +311,19 @@ fun MusicPanel(modifier: Modifier = Modifier) {
         }
     }
 
+    if (showSettings) {
+        MusicSettingsDialog(onDismiss = { showSettings = false })
+    }
+    if (showConfig) {
+        ServerConfigDialog(
+            source = source,
+            onDismiss = { showConfig = false },
+            onSuccess = {
+                showConfig = false
+                accountVersion++
+            }
+        )
+    }
     if (showLogin) {
         MusicLoginDialog(
             initialSource = source,
@@ -298,7 +361,8 @@ private fun AccountSection(
     source: MusicSource,
     accountVersion: Int,
     onLoginClick: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     var nickname by remember(source, accountVersion) { mutableStateOf<String?>(null) }
     var avatarUrl by remember(source, accountVersion) { mutableStateOf("") }
@@ -315,6 +379,15 @@ private fun AccountSection(
                             NeteaseApi.nickname.ifBlank { "网易云用户" } to NeteaseApi.avatarUrl
                         }
                     }
+                    MusicSource.NAVIDROME ->
+                        if (FoliaSources.navidromeConfigured) {
+                            FoliaSources.navidromeUser to ""
+                        } else null
+                    MusicSource.FNMUSIC ->
+                        if (FoliaSources.fnConfigured) {
+                            FoliaSources.fnUser.ifBlank { "飞牛用户" } to ""
+                        } else null
+                    MusicSource.LOCAL -> "本地音乐库（${LocalMusicSource.trackCount()} 首）" to ""
                     else -> NativeAccounts.get(source)?.let {
                         it.nickname.ifBlank { "已登录" } to it.avatarUrl
                     }
@@ -334,7 +407,14 @@ private fun AccountSection(
         Button(onClick = onLoginClick, modifier = Modifier.fillMaxWidth()) {
             Icon(painterResource(R.drawable.ic_login), contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("扫码登录${sourceLabel(source)}", fontSize = 12.sp)
+            Text(
+                when (source) {
+                    MusicSource.NAVIDROME -> "配置 Navidrome 服务器"
+                    MusicSource.FNMUSIC -> "登录飞牛音乐"
+                    else -> "扫码登录${sourceLabel(source)}"
+                },
+                fontSize = 12.sp
+            )
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,8 +432,31 @@ private fun AccountSection(
                 Text(sourceLabel(source), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        TextButton(onClick = onLogout) {
-            Text("退出登录", fontSize = 12.sp)
+        if (source == MusicSource.LOCAL) {
+            val context = LocalContext.current
+            val permission = if (Build.VERSION.SDK_INT >= 33) {
+                Manifest.permission.READ_MEDIA_AUDIO
+            } else Manifest.permission.READ_EXTERNAL_STORAGE
+            val launcher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) {
+                LocalMusicSource.invalidate()
+                onRefresh()
+            }
+            val granted = context.checkSelfPermission(permission) ==
+                PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                TextButton(onClick = { launcher.launch(permission) }) {
+                    Text("授予读取本地音乐权限", fontSize = 12.sp)
+                }
+            }
+        } else {
+            TextButton(onClick = onLogout) {
+                Text(
+                    if (source == MusicSource.NAVIDROME) "清除服务器配置" else "退出登录",
+                    fontSize = 12.sp
+                )
+            }
         }
     }
 }
@@ -1255,7 +1358,7 @@ internal fun MusicLoginDialog(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MusicSource.entries.forEach { entry ->
+                listOf(MusicSource.NETEASE, MusicSource.QQ, MusicSource.KUGOU).forEach { entry ->
                     val selected = entry == loginSource
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -1349,4 +1452,134 @@ private fun QrCodeBox(title: String, bytes: ByteArray?, state: NeteaseLogin.Stat
             }
         }
     }
+}
+
+
+@Composable
+private fun MusicSettingsDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val controller = MusicPlayerController
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("播放器设置") },
+        text = {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("灵动岛歌词显示", fontSize = 14.sp)
+                        Text(
+                            "关闭后灵动岛只显示歌手，不显示歌词行",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = controller.islandLyricsEnabled,
+                        onCheckedChange = { controller.setIslandLyricsEnabled(context, it) }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("完成") }
+        }
+    )
+}
+
+@Composable
+private fun ServerConfigDialog(
+    source: MusicSource,
+    onDismiss: () -> Unit,
+    onSuccess: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var server by remember(source) {
+        mutableStateOf(
+            if (source == MusicSource.NAVIDROME) FoliaSources.navidromeServer
+            else FoliaSources.fnServer
+        )
+    }
+    var username by remember(source) {
+        mutableStateOf(
+            if (source == MusicSource.NAVIDROME) FoliaSources.navidromeUser
+            else FoliaSources.fnUser
+        )
+    }
+    var password by remember(source) {
+        mutableStateOf(
+            if (source == MusicSource.NAVIDROME) FoliaSources.navidromePassword else ""
+        )
+    }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(sourceLabel(source)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (source == MusicSource.NAVIDROME) {
+                        "填写你自己的 Navidrome 服务器地址和账号（凭据只保存在应用私有目录）"
+                    } else {
+                        "填写飞牛 NAS 地址（局域网 IP、域名或 FN ID）和账号（凭据只保存在应用私有目录）"
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = server, onValueChange = { server = it },
+                    label = { Text("服务器地址") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = username, onValueChange = { username = it },
+                    label = { Text("用户名") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    label = { Text("密码") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let {
+                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && server.isNotBlank() && username.isNotBlank(),
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                if (source == MusicSource.NAVIDROME) {
+                                    FoliaSources.navidromeServer = server
+                                    FoliaSources.navidromeUser = username
+                                    FoliaSources.navidromePassword = password
+                                    check(NavidromeSource.testConnection()) {
+                                        "连接失败：检查服务器地址、账号和密码"
+                                    }
+                                } else {
+                                    FnMusicSource.login(server, username, password)
+                                }
+                            }
+                        }
+                        busy = false
+                        result.onSuccess { onSuccess() }
+                            .onFailure { error = it.message ?: "连接失败" }
+                    }
+                }
+            ) { Text(if (busy) "连接中…" else "保存并连接") }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") }
+        }
+    )
 }

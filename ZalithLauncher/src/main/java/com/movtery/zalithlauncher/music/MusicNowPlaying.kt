@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,34 +189,26 @@ internal fun MusicNowPlayingPage(
                                 .clickable { controller.seekTo(line.timeMs) }
                                 .padding(vertical = 2.dp)
                         ) {
-                            val words = line.words
-                            if (isCurrent && !words.isNullOrEmpty()) {
-                                // 逐字高亮：已唱过的字用主色
-                                val position = controller.positionMs
+                            if (isCurrent) {
+                                // 逐字高亮：唱到哪个字亮哪个字
                                 Text(
-                                    text = buildAnnotatedString {
-                                        words.forEach { word ->
-                                            val sung = position >= word.startMs
-                                            withStyle(
-                                                SpanStyle(
-                                                    color = if (sung) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            ) { append(word.text) }
-                                        }
-                                    },
+                                    text = karaokeText(
+                                        line = line,
+                                        nextLineTimeMs = lyrics.lines.getOrNull(index + 1)?.timeMs,
+                                        positionMs = controller.positionMs,
+                                        sungColor = MaterialTheme.colorScheme.primary,
+                                        unsungColor = MaterialTheme.colorScheme.onSurface
+                                            .copy(alpha = 0.45f)
+                                    ),
                                     fontSize = 20.sp,
                                     lineHeight = 28.sp
                                 )
                             } else {
                                 Text(
                                     text = line.text,
-                                    fontSize = if (isCurrent) 20.sp else 15.sp,
-                                    lineHeight = if (isCurrent) 28.sp else 22.sp,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isCurrent) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                    fontSize = 15.sp,
+                                    lineHeight = 22.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                 )
                             }
                             line.translation?.takeIf { it.isNotBlank() }?.let { translation ->
@@ -230,6 +223,52 @@ internal fun MusicNowPlayingPage(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 逐字卡拉OK高亮：唱到哪个字亮哪个字。
+ * 有逐字时间（网易云 yrc / QQ QRC / 酷狗 KRC）时按词内字符位置插值每个字的开始时间；
+ * 只有整行 LRC 时按行时长（到下一行）把字符均匀摊开估算。
+ */
+internal fun karaokeText(
+    line: me.sorihiko.dango.lyrics.LyricLine,
+    nextLineTimeMs: Long?,
+    positionMs: Long,
+    sungColor: Color,
+    unsungColor: Color
+): AnnotatedString = buildAnnotatedString {
+    val words = line.words
+    if (!words.isNullOrEmpty()) {
+        words.forEach { word ->
+            val chars = word.text.toList()
+            if (chars.isEmpty()) return@forEach
+            val charDur = if (word.durMs > 0) word.durMs.toFloat() / chars.size else 0f
+            chars.forEachIndexed { index, char ->
+                val charStart = word.startMs + (charDur * index).toLong()
+                withStyle(
+                    SpanStyle(
+                        color = if (positionMs >= charStart) sungColor else unsungColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                ) { append(char.toString()) }
+            }
+        }
+    } else {
+        val lineDur = ((nextLineTimeMs ?: (line.timeMs + 4000)) - line.timeMs)
+            .coerceIn(1000L, 8000L)
+        val chars = line.text.toList()
+        if (chars.isEmpty()) return@buildAnnotatedString
+        val charDur = lineDur.toFloat() / chars.size
+        chars.forEachIndexed { index, char ->
+            val charStart = line.timeMs + (charDur * index).toLong()
+            withStyle(
+                SpanStyle(
+                    color = if (positionMs >= charStart) sungColor else unsungColor,
+                    fontWeight = FontWeight.Bold
+                )
+            ) { append(char.toString()) }
         }
     }
 }
@@ -278,18 +317,36 @@ fun MusicSongCard(
                     Column(modifier = Modifier.width(if (expanded) 220.dp else 150.dp)) {
                         Text(track.name, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val lyricLine = controller.lyrics?.let { lyrics ->
-                            val index = lyrics.indexAt(controller.positionMs)
-                            lyrics.lines.getOrNull(index)?.text
+                        val lyricLine = if (controller.islandLyricsEnabled) {
+                            controller.lyrics?.let { lyrics ->
+                                val index = lyrics.indexAt(controller.positionMs)
+                                lyrics.lines.getOrNull(index)?.let { line ->
+                                    line to lyrics.lines.getOrNull(index + 1)?.timeMs
+                                }
+                            }
+                        } else null
+                        if (lyricLine != null && lyricLine.first.text.isNotBlank()) {
+                            Text(
+                                text = karaokeText(
+                                    line = lyricLine.first,
+                                    nextLineTimeMs = lyricLine.second,
+                                    positionMs = controller.positionMs,
+                                    sungColor = Color(0xFFFF5C8A),
+                                    unsungColor = Color.White.copy(alpha = 0.75f)
+                                ),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Text(
+                                track.artists.joinToString(" / "),
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.75f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            lyricLine?.takeIf { it.isNotBlank() }
-                                ?: track.artists.joinToString(" / "),
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         if (expanded && controller.durationMs > 0) {
                             Spacer(Modifier.height(6.dp))
                             Box(

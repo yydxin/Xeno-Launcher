@@ -115,60 +115,6 @@ fun AboutInfoScreen(
             animatedItem { ctx ->
                 ChunkLayout(
                     modifier = Modifier.animated(ctx),
-                    title = stringResource(R.string.xzlc_about_fork_title)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.xzlc_about_fork_text),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = stringResource(R.string.xzlc_about_fork_license),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { openLink(URL_PROJECT) }) {
-                                Text(text = stringResource(R.string.xzlc_about_fork_upstream))
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.xzlc_about_mg_text),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { openLink("https://github.com/MobileGL-Dev/MobileGlues") }) {
-                                Text(text = stringResource(R.string.xzlc_about_mg_source))
-                            }
-                            FilledTonalButton(onClick = { openLicense(R.raw.mobileglues_license) }) {
-                                Text(text = stringResource(R.string.xzlc_about_mg_license))
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.xzlc_about_dango_title),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = stringResource(R.string.xzlc_about_dango_text),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            text = stringResource(R.string.xzlc_about_dango_license),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { openLink("https://github.com/Sorihiko/DangoMusic") }) {
-                                Text(text = stringResource(R.string.xzlc_about_dango_source))
-                            }
-                        }
-                    }
-                }
-            }
-
-            animatedItem { ctx ->
-                ChunkLayout(
-                    modifier = Modifier.animated(ctx),
                     title = stringResource(R.string.about_launcher_title)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -231,6 +177,37 @@ fun AboutInfoScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val launcherName = remember { launcherName() }
 
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.img_launcher),
+                            title = "ZalithLauncher2",
+                            text = stringResource(R.string.xzlc_about_fork_text) + "\n" +
+                                stringResource(R.string.xzlc_about_fork_license),
+                            openLink = { openLink(URL_PROJECT) }
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.ic_image_outlined),
+                            title = stringResource(R.string.xzlc_about_mg_title),
+                            text = stringResource(R.string.xzlc_about_mg_text),
+                            openLicense = { openLicense(R.raw.mobileglues_license) },
+                            openLink = { openLink("https://github.com/MobileGL-Dev/MobileGlues") },
+                            useImage = false
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.ic_music_note),
+                            title = stringResource(R.string.xzlc_about_dango_title),
+                            text = stringResource(R.string.xzlc_about_dango_text) + "\n" +
+                                stringResource(R.string.xzlc_about_dango_license),
+                            openLink = { openLink("https://github.com/Sorihiko/DangoMusic") },
+                            useImage = false
+                        )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.ic_music_note),
+                            title = stringResource(R.string.xzlc_about_folia_title),
+                            text = stringResource(R.string.xzlc_about_folia_text) + "\n" +
+                                stringResource(R.string.xzlc_about_folia_license),
+                            openLink = { openLink("https://github.com/chthollyphile/folia-major") },
+                            useImage = false
+                        )
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_sponsor),
                             title = stringResource(R.string.about_sponsors_title),

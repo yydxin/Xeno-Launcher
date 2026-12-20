@@ -21,9 +21,14 @@ object CloudDrives {
         MusicSource.NETEASE -> NeteaseApi.CLOUD_ID
         MusicSource.QQ -> QQ_ID
         MusicSource.KUGOU -> KUGOU_ID
+        else -> 0L
     }
     fun entry(source: MusicSource): NeteasePlaylist? {
-        val loggedIn = if (source == MusicSource.NETEASE) NeteaseApi.loggedIn else NativeAccounts.get(source) != null
+        val loggedIn = when (source) {
+            MusicSource.NETEASE -> NeteaseApi.loggedIn
+            MusicSource.QQ, MusicSource.KUGOU -> NativeAccounts.get(source) != null
+            else -> false
+        }
         return if (loggedIn) NeteasePlaylist(id(source), I18n.text("Cloud drive"), 0, "", false) else null
     }
     fun note(source: MusicSource): String = when (source) {

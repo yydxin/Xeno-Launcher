@@ -26,7 +26,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,7 @@ import kotlinx.coroutines.withContext
 import me.sorihiko.dango.DangoMusic
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.music.AudioQuality
+import me.sorihiko.dango.music.FoliaSources
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
@@ -58,6 +61,22 @@ object MusicPlayerController {
     private var player: ExoPlayer? = null
     private var ticker: Job? = null
     private var loadJob: Job? = null
+    private var lyricsJob: Job? = null
+
+    /**
+     * 切歌代次：每次 loadTrack 自增。异步取播放地址/歌词回来时只认最新代次，
+     * 快速连点、切歌、拖动进度时旧请求的结果直接丢弃，避免旧协程操作播放器。
+     */
+    private var generation = 0
+
+    /** 当前代次的媒体是否已经 setMediaItem+prepare（seek 只能在这之后直接执行） */
+    private var mediaReady = false
+
+    /** 加载期间用户拖动进度条的目标位置，媒体就绪后应用 */
+    private var pendingSeekMs: Long? = null
+
+    /** 加载期间用户是否想暂停（加载完成后按这个意图决定 playWhenReady） */
+    private var wantPlay = true
 
     var initialized by mutableStateOf(false)
         private set
@@ -87,6 +106,10 @@ object MusicPlayerController {
     var trialOnly by mutableStateOf(false)
         private set
 
+    /** 灵动岛是否显示歌词行（播放器设置里可关，持久化） */
+    var islandLyricsEnabled by mutableStateOf(true)
+        private set
+
     /** 连续失败跳过计数，防止整张歌单都播不了时无限跳 */
     private var consecutiveFailures = 0
 
@@ -105,6 +128,8 @@ object MusicPlayerController {
         playMode = MusicPlayMode.entries.firstOrNull {
             it.name == prefs.getString("play_mode", null)
         } ?: MusicPlayMode.SEQUENCE
+        islandLyricsEnabled = prefs.getBoolean("island_lyrics", true)
+        FoliaSources.init(appContext)
 
         player = ExoPlayer.Builder(appContext)
             .setAudioAttributes(
@@ -127,15 +152,24 @@ object MusicPlayerController {
                         if (state == Player.STATE_READY) {
                             this@MusicPlayerController.durationMs = duration.coerceAtLeast(0L)
                             consecutiveFailures = 0
+                            pendingSeekMs?.let { target ->
+                                pendingSeekMs = null
+                                seekTo(target.coerceAtMost((duration - 300).coerceAtLeast(0L)))
+                                positionMs = target
+                            }
                         }
                         if (state == Player.STATE_ENDED) {
-                            onTrackEnded()
+                            // 不在播放器回调里直接切歌（回调重入 stop/setMediaItem 易崩），
+                            // 投递到主线程队列，并用代次确认仍是当前歌曲
+                            val gen = generation
+                            scope.launch { if (gen == generation) onTrackEnded() }
                         }
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
                         Logger.warning("DangoMusic", "Playback error: ${error.errorCodeName}")
-                        onTrackFailed("播放失败，已跳过")
+                        val gen = generation
+                        scope.launch { if (gen == generation) onTrackFailed("播放失败，已跳过") }
                     }
                 })
             }
@@ -153,7 +187,7 @@ object MusicPlayerController {
                         if (it.duration > 0) durationMs = it.duration
                     }
                 }
-                delay(250)
+                delay(50)
             }
         }
     }
@@ -185,6 +219,13 @@ object MusicPlayerController {
             .edit().putString("play_mode", playMode.name).apply()
     }
 
+    fun setIslandLyricsEnabled(context: Context, enabled: Boolean) {
+        islandLyricsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            .edit().putBoolean("island_lyrics", enabled).apply()
+    }
+
     /** 用一列歌曲替换队列并从 [index] 开始播放 */
     fun playQueue(tracks: List<NeteaseTrack>, index: Int) {
         if (tracks.isEmpty()) return
@@ -195,6 +236,15 @@ object MusicPlayerController {
 
     fun playAt(index: Int) {
         val track = queue.getOrNull(index) ?: return
+        if (index == queueIndex && currentTrack != null) {
+            // 点正在播/正在加载的同一首：不重复加载（重复 stop+prepare 是闪退来源之一）
+            if (isPlaying || loadJob?.isActive == true) return
+            if (mediaReady) {
+                wantPlay = true
+                player?.play()
+                return
+            }
+        }
         queueIndex = index
         loadTrack(track)
     }
@@ -237,37 +287,56 @@ object MusicPlayerController {
 
     private fun loadTrack(track: NeteaseTrack) {
         val exoPlayer = player ?: return
+        val gen = ++generation
         loadJob?.cancel()
+        lyricsJob?.cancel()
         errorMessage = null
         trialOnly = false
         lyrics = null
         positionMs = 0L
         durationMs = track.durationMs
         isBuffering = true
-        exoPlayer.stop()
+        mediaReady = false
+        pendingSeekMs = null
+        wantPlay = true
+        // 只暂停、不 stop：stop() 会释放解码器，紧接着 setMediaItem+prepare
+        // 反复重建解码器在部分机型上切歌/拖动时原生闪退。等新地址拿到后
+        // 一次性 setMediaItem 替换，播放器内部平滑切换。
+        exoPlayer.pause()
         loadJob = scope.launch {
             val songUrl = withContext(Dispatchers.IO) {
                 runCatching { MusicSources.api(track.source).songUrl(track) }
                     .onFailure { Logger.warning("DangoMusic", "songUrl failed: ${it.javaClass.simpleName}") }
                     .getOrNull()
             }
-            // 加载期间用户可能已经切歌
-            if (currentTrack?.key != track.key) return@launch
+            // 加载期间用户已经切歌/清空队列：旧结果丢弃，绝不操作播放器
+            if (gen != generation) return@launch
             if (songUrl == null || songUrl.url.isBlank()) {
                 isBuffering = false
                 onTrackFailed("无法获取播放地址（可能需要登录或会员）")
                 return@launch
             }
             trialOnly = songUrl.trialOnly
-            exoPlayer.setMediaItem(MediaItem.fromUri(songUrl.url))
+            val mediaItem = MediaItem.fromUri(songUrl.url)
+            if (songUrl.headers.isEmpty()) {
+                exoPlayer.setMediaItem(mediaItem)
+            } else {
+                // 飞牛等需要 Cookie 头的流
+                val factory = DefaultHttpDataSource.Factory()
+                    .setDefaultRequestProperties(songUrl.headers)
+                exoPlayer.setMediaSource(
+                    ProgressiveMediaSource.Factory(factory).createMediaSource(mediaItem)
+                )
+            }
+            mediaReady = true
             exoPlayer.prepare()
-            exoPlayer.play()
-            // 歌词异步加载，不阻塞播放
-            launch {
+            exoPlayer.playWhenReady = wantPlay
+            // 歌词异步加载，不阻塞播放；同样只认最新代次
+            lyricsJob = scope.launch {
                 val loaded = withContext(Dispatchers.IO) {
                     runCatching { MusicSources.api(track.source).lyrics(track) }.getOrNull()
                 }
-                if (currentTrack?.key == track.key) lyrics = loaded
+                if (gen == generation) lyrics = loaded
             }
         }
     }
@@ -298,9 +367,17 @@ object MusicPlayerController {
             if (queue.isNotEmpty()) playAt(0)
             return
         }
+        if (loadJob?.isActive == true) {
+            // 还在取播放地址：只记意图，加载完成后生效
+            wantPlay = !wantPlay
+            exoPlayer.playWhenReady = wantPlay
+            return
+        }
         if (exoPlayer.isPlaying) {
+            wantPlay = false
             exoPlayer.pause()
         } else {
+            wantPlay = true
             if (exoPlayer.playbackState == Player.STATE_IDLE ||
                 exoPlayer.playbackState == Player.STATE_ENDED
             ) {
@@ -349,13 +426,27 @@ object MusicPlayerController {
     }
 
     fun seekTo(ms: Long) {
-        player?.seekTo(ms.coerceAtLeast(0L))
-        positionMs = ms.coerceAtLeast(0L)
+        if (currentTrack == null) return
+        var target = ms.coerceAtLeast(0L)
+        if (durationMs > 1000) target = target.coerceAtMost(durationMs - 300)
+        positionMs = target
+        if (!mediaReady || loadJob?.isActive == true) {
+            // 媒体还没装载（切歌加载中拖动）：先记下，就绪后应用，
+            // 不对 IDLE/已 stop 的播放器直接 seek
+            pendingSeekMs = target
+            return
+        }
+        player?.seekTo(target)
     }
 
     fun stop() {
+        generation++
         loadJob?.cancel()
-        player?.stop()
+        lyricsJob?.cancel()
+        mediaReady = false
+        pendingSeekMs = null
+        player?.pause()
+        player?.clearMediaItems()
         isPlaying = false
         isBuffering = false
         positionMs = 0L

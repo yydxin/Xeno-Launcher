@@ -496,7 +496,7 @@ object NeteaseApi {
      * @param peak    音源给的峰值（线性，0 = 没给），增益不能把它推过 1，不然会破音
      * @param replaced 原来那首放不了，换成了平台推荐的另一个版本
      */
-    class SongUrl(val url: String, val trialOnly: Boolean, val gainDb: Float = 0f, val peak: Float = 0f, val replaced: Boolean = false)
+    class SongUrl(val url: String, val trialOnly: Boolean, val gainDb: Float = 0f, val peak: Float = 0f, val replaced: Boolean = false, val headers: Map<String, String> = emptyMap())
 
     /**
      * 播放地址。登录后能拿到账号有权限的完整音频；拿不到时退回网易云外链（只对免费歌曲有效）。

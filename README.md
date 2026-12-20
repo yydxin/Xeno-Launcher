@@ -8,7 +8,7 @@
 
 ## 当前版本
 
-- **1.0.5 / versionCode 10005**（基于上游 ZalithLauncher2 2.9.3）
+- **1.0.6 / versionCode 10006**（基于上游 ZalithLauncher2 2.9.3）
 - 应用包名：`io.github.yydxin.xenolauncher`
 - 本次 APK：**arm64-v8a**，Android 8.0（API 26）及以上
 - 安装包和 SHA-256 校验文件放在 [Releases](https://github.com/yydxin/Xeno-Launcher/releases)，不混入源码提交。
@@ -17,7 +17,7 @@
 
 - **MobileGlues 渲染器**：内置 ARM64 渲染库，提供 ANGLE、GL 版本、FSR、GLSL 缓存等设置与诊断入口。
 - **液态玻璃界面**：统一卡片、按钮、导航栏、对话框、菜单与弹层，提供独立范围开关及调试工坊。
-- **Dango Music 音乐播放器**：游戏菜单 NoteWeaver 下方入口，网易云音乐 / QQ音乐 / 酷狗音乐扫码登录、搜索、播放、歌单、排行榜与逐字歌词，移植自 [DangoMusic](https://github.com/Sorihiko/DangoMusic)（作者 Sorihiko，GPL-3.0）。
+- **Dango Music 音乐播放器**：游戏菜单 NoteWeaver 下方入口，网易云音乐 / QQ音乐 / 酷狗音乐扫码登录，另支持 Navidrome、本地音乐库与飞牛音乐（平台接入参考 [Folia](https://github.com/chthollyphile/folia-major)，作者 chthollyphile，AGPL-3.0）；搜索、播放、歌单、排行榜与逐字歌词，移植自 [DangoMusic](https://github.com/Sorihiko/DangoMusic)（作者 Sorihiko，GPL-3.0）。
 - **整合包管理**：包含来源识别、更新计划、备份和回滚逻辑，保留存档等受保护文件。
 - **独立更新检查**：查询本仓库的 GitHub Releases，包含包信息、SHA-256 和签名检查逻辑。
 
