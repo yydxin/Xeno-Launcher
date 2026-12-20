@@ -54,8 +54,8 @@ jobs:
           
           下载：通用版 XenoLauncher-1.0.5.apk，或按架构选择 arm64-v8a / armeabi-v7a 版。源码包 XenoLauncher-1.0.5-source.tar.gz，校验见 SHA256SUMS.txt。
           EOF
-          if gh release view v1.0.5 >/dev/null 2>&1; then
-            gh release upload v1.0.5 /tmp/assets/XenoLauncher-1.0.5.apk /tmp/assets/XenoLauncher-1.0.5-arm64-v8a.apk /tmp/assets/XenoLauncher-1.0.5-armeabi-v7a.apk /tmp/assets/XenoLauncher-1.0.5-source.tar.gz /tmp/assets/SHA256SUMS.txt --clobber
+          if gh release view v1.0.5 --repo yydxin/Xeno-Launcher >/dev/null 2>&1; then
+            gh release upload v1.0.5 /tmp/assets/XenoLauncher-1.0.5.apk /tmp/assets/XenoLauncher-1.0.5-arm64-v8a.apk /tmp/assets/XenoLauncher-1.0.5-armeabi-v7a.apk /tmp/assets/XenoLauncher-1.0.5-source.tar.gz /tmp/assets/SHA256SUMS.txt --repo yydxin/Xeno-Launcher --clobber
           else
-            gh release create v1.0.5 /tmp/assets/XenoLauncher-1.0.5.apk /tmp/assets/XenoLauncher-1.0.5-arm64-v8a.apk /tmp/assets/XenoLauncher-1.0.5-armeabi-v7a.apk /tmp/assets/XenoLauncher-1.0.5-source.tar.gz /tmp/assets/SHA256SUMS.txt --target main --title 'Xeno-Launcher 1.0.5' --notes-file /tmp/notes.md
+            gh release create v1.0.5 /tmp/assets/XenoLauncher-1.0.5.apk /tmp/assets/XenoLauncher-1.0.5-arm64-v8a.apk /tmp/assets/XenoLauncher-1.0.5-armeabi-v7a.apk /tmp/assets/XenoLauncher-1.0.5-source.tar.gz /tmp/assets/SHA256SUMS.txt --repo yydxin/Xeno-Launcher --target main --title 'Xeno-Launcher 1.0.5' --notes-file /tmp/notes.md
           fi
