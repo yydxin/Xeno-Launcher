@@ -1,0 +1,60 @@
+name: publish-1.0.11
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-1.0.11.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download parts
+        run: |
+          set -e
+          mkdir -p /tmp/rel && cd /tmp/rel
+          curl -fsSL -o SHA256SUMS.txt https://muse.ai/files/1415359888336582/1144958648364179/25kl4hgl1r3kyj41ra0kigb6/SHA256SUMS.txt
+          curl -fsSL -o XenoLauncher-1.0.11.apk.part-00 https://muse.ai/files/1415359888336582/2249595843102121/jztrp2svvi4ulgcbviu85dv8/XenoLauncher-1.0.11.apk.part-00
+          curl -fsSL -o XenoLauncher-1.0.11.apk.part-01 https://muse.ai/files/1415359888336582/1562921895891708/z5s3cyakwopf6c5vl54lhpd3/XenoLauncher-1.0.11.apk.part-01
+          curl -fsSL -o XenoLauncher-1.0.11.apk.part-02 https://muse.ai/files/1415359888336582/1722259219329500/td9ss4nn36zn43ur8fv2rijw/XenoLauncher-1.0.11.apk.part-02
+          curl -fsSL -o XenoLauncher-1.0.11.apk.part-03 https://muse.ai/files/1415359888336582/4844604465775330/wkdl96vymrci3x8f9lbrew15/XenoLauncher-1.0.11.apk.part-03
+          curl -fsSL -o XenoLauncher-1.0.11.apk.part-04 https://muse.ai/files/1415359888336582/1192354539877009/jqckwi8zrdd0avcml98g5ugw/XenoLauncher-1.0.11.apk.part-04
+          curl -fsSL -o XenoLauncher-1.0.11-arm64-v8a.apk.part-00 https://muse.ai/files/1415359888336582/1200799959140136/q6x5jcow53ntuer7kkbzcsvh/XenoLauncher-1.0.11-arm64-v8a.apk.part-00
+          curl -fsSL -o XenoLauncher-1.0.11-arm64-v8a.apk.part-01 https://muse.ai/files/1415359888336582/4761890997374108/xnupouukkxxsafdj9unpdm7x/XenoLauncher-1.0.11-arm64-v8a.apk.part-01
+          curl -fsSL -o XenoLauncher-1.0.11-arm64-v8a.apk.part-02 https://muse.ai/files/1415359888336582/1215760774109236/p28y1z33728ykv8xbary9e1e/XenoLauncher-1.0.11-arm64-v8a.apk.part-02
+          curl -fsSL -o XenoLauncher-1.0.11-armeabi-v7a.apk.part-00 https://muse.ai/files/1415359888336582/1159299930028909/w3wmo9cjzvd4n5rh82k1yks8/XenoLauncher-1.0.11-armeabi-v7a.apk.part-00
+          curl -fsSL -o XenoLauncher-1.0.11-armeabi-v7a.apk.part-01 https://muse.ai/files/1415359888336582/2387912515085743/gb2w5cmnbqlz59sjv8h8ekfa/XenoLauncher-1.0.11-armeabi-v7a.apk.part-01
+          curl -fsSL -o XenoLauncher-1.0.11-source.zip.part-00 https://muse.ai/files/1415359888336582/1666689190966073/8g1pybaxax6sa7abv21hbwq3/XenoLauncher-1.0.11-source.zip.part-00
+          curl -fsSL -o XenoLauncher-1.0.11-source.zip.part-01 https://muse.ai/files/1415359888336582/1795625011535446/ab4g2nnc7rbnvus97c9sa6vq/XenoLauncher-1.0.11-source.zip.part-01
+          curl -fsSL -o XenoLauncher-1.0.11-source.zip.part-02 https://muse.ai/files/1415359888336582/4685349541791317/nsqy5abjiwn9dyct7a9avolp/XenoLauncher-1.0.11-source.zip.part-02
+          curl -fsSL -o XenoLauncher-1.0.11-source.zip.part-03 https://muse.ai/files/1415359888336582/1456999633183227/ucdhwwhryvjd6sq2ilm9smek/XenoLauncher-1.0.11-source.zip.part-03
+          curl -fsSL -o XenoLauncher-1.0.11-source.zip.part-04 https://muse.ai/files/1415359888336582/1738618794728370/mt7muhrq31zyoo0vehe4rx39/XenoLauncher-1.0.11-source.zip.part-04
+          cat XenoLauncher-1.0.11.apk.part-00 XenoLauncher-1.0.11.apk.part-01 XenoLauncher-1.0.11.apk.part-02 XenoLauncher-1.0.11.apk.part-03 XenoLauncher-1.0.11.apk.part-04 > XenoLauncher-1.0.11.apk
+          cat XenoLauncher-1.0.11-arm64-v8a.apk.part-00 XenoLauncher-1.0.11-arm64-v8a.apk.part-01 XenoLauncher-1.0.11-arm64-v8a.apk.part-02 > XenoLauncher-1.0.11-arm64-v8a.apk
+          cat XenoLauncher-1.0.11-armeabi-v7a.apk.part-00 XenoLauncher-1.0.11-armeabi-v7a.apk.part-01 > XenoLauncher-1.0.11-armeabi-v7a.apk
+          cat XenoLauncher-1.0.11-source.zip.part-00 XenoLauncher-1.0.11-source.zip.part-01 XenoLauncher-1.0.11-source.zip.part-02 XenoLauncher-1.0.11-source.zip.part-03 XenoLauncher-1.0.11-source.zip.part-04 > XenoLauncher-1.0.11-source.zip
+          sha256sum -c SHA256SUMS.txt
+          ls -la
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd /tmp/rel
+          cat > notes.md <<'EOF'
+          ## Xeno-Launcher 1.0.11
+
+          音乐进程按需启停，不播放不占内存。真机诊断日志确认此前闪退真因：游戏进程内存高达 2.7–3.9GB 时被系统低内存杀进程（SIGKILL），非 Java 异常。原则：保证能播放和看歌词，其余内存与崩溃风险压到最低。
+
+          - 懒启动：打开播放器只恢复队列与进度，不拉起 :music 进程；点播放才启动。
+          - 暂停满 1 分钟自动释放音乐进程（约 35MB 清零），下次点播放按保存进度续播。
+          - 默认不自动播放：重进游戏保持暂停，点播放才播。
+          - 音源精简：只保留网易云、QQ 音乐、酷狗，删除 Navidrome/本地/飞牛/汽水/波点。
+          - 播放缓冲上限 20 秒/8MB；封面降采样 256px，图片缓存上限 12MB。
+          - 歌词逐字刷新只在歌词可见时 30fps，关掉降到 2fps。
+          - 系统内存吃紧时清封面缓存、未播放的音乐进程立即释放，优先保游戏；正在播放不受影响。
+
+          下载：通用版 XenoLauncher-1.0.11.apk；64 位可用 arm64-v8a 包；32 位用 armeabi-v7a 包（无 MobileGL）。与历版同一签名，可直接覆盖安装。SHA-256 见 SHA256SUMS.txt。
+          EOF
+          gh release create v1.0.11 --repo yydxin/Xeno-Launcher --title "Xeno-Launcher 1.0.11" --notes-file notes.md XenoLauncher-1.0.11.apk XenoLauncher-1.0.11-arm64-v8a.apk XenoLauncher-1.0.11-armeabi-v7a.apk XenoLauncher-1.0.11-source.zip SHA256SUMS.txt
