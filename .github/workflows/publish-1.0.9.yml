@@ -1,0 +1,59 @@
+name: publish-1.0.9
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-1.0.9.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download parts
+        run: |
+          set -e
+          mkdir -p /tmp/rel && cd /tmp/rel
+          curl -fsSL -o SHA256SUMS.txt https://muse.ai/files/1415359888336582/1679845577508637/jleiqelpdt3aghcl4p9w7425/SHA256SUMS.txt
+          curl -fsSL -o u-aa https://muse.ai/files/1415359888336582/1159198517004485/r7rb8zal2ymwrxasie6ury2s/XenoLauncher-1.0.9.apk.part-aa
+          curl -fsSL -o u-ab https://muse.ai/files/1415359888336582/1950805729612529/hob8aoatkocmh3lrbynvtnj4/XenoLauncher-1.0.9.apk.part-ab
+          curl -fsSL -o u-ac https://muse.ai/files/1415359888336582/1059543766434277/8yz4jtly9pgpumrornvz1uf7/XenoLauncher-1.0.9.apk.part-ac
+          curl -fsSL -o u-ad https://muse.ai/files/1415359888336582/4208036325996282/65zpn07f963nr9rz0bo2acm9/XenoLauncher-1.0.9.apk.part-ad
+          curl -fsSL -o u-ae https://muse.ai/files/1415359888336582/2282101422677788/1hwnr89n32odncapqym9fm1c/XenoLauncher-1.0.9.apk.part-ae
+          cat u-aa u-ab u-ac u-ad u-ae > XenoLauncher-1.0.9.apk
+          curl -fsSL -o a-aa https://muse.ai/files/1415359888336582/1699518895135222/d6xva02u4ddwtelta2ojl02t/XenoLauncher-1.0.9-arm64-v8a.apk.part-aa
+          curl -fsSL -o a-ab https://muse.ai/files/1415359888336582/29262253660123452/68axmq70jr5up5fca72hk01m/XenoLauncher-1.0.9-arm64-v8a.apk.part-ab
+          curl -fsSL -o a-ac https://muse.ai/files/1415359888336582/29690432983906505/if52jwtpio7w7ofqidxuzpux/XenoLauncher-1.0.9-arm64-v8a.apk.part-ac
+          curl -fsSL -o v-aa https://muse.ai/files/1415359888336582/4627404707528809/76032ey3dybknldnfr00dgke/XenoLauncher-1.0.9-armeabi-v7a.apk.part-aa
+          curl -fsSL -o v-ab https://muse.ai/files/1415359888336582/1684143580076836/klhs5hnabw9hizso8ub2ymr2/XenoLauncher-1.0.9-armeabi-v7a.apk.part-ab
+          curl -fsSL -o s-aa https://muse.ai/files/1415359888336582/1213414124543624/jntysc88r5ar86luenqojn50/XenoLauncher-1.0.9-source.tar.gz.part-aa
+          curl -fsSL -o s-ab https://muse.ai/files/1415359888336582/1071116902672687/qtth62jdi1z35oqk5juxccsz/XenoLauncher-1.0.9-source.tar.gz.part-ab
+          curl -fsSL -o s-ac https://muse.ai/files/1415359888336582/1623453539806325/r2m7gei7nxscr07x7uuh2bve/XenoLauncher-1.0.9-source.tar.gz.part-ac
+          curl -fsSL -o s-ad https://muse.ai/files/1415359888336582/1687679029432198/0tyuxxh6wjqpzlm1fgojf5r4/XenoLauncher-1.0.9-source.tar.gz.part-ad
+          curl -fsSL -o s-ae https://muse.ai/files/1415359888336582/1498102892452891/fpomqy1sxycxcd3r78gb7m8n/XenoLauncher-1.0.9-source.tar.gz.part-ae
+          cat s-aa s-ab s-ac s-ad s-ae > XenoLauncher-1.0.9-source.tar.gz
+          sha256sum -c SHA256SUMS.txt
+          ls -la
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd /tmp/rel
+          cat > notes.md <<'EOF'
+          ## Xeno-Launcher 1.0.9
+
+          ### 崩溃日志
+          - 新增崩溃日志捕获：闪退时自动记录堆栈与操作步骤，播放器设置里可一键导出到 Download/XenoLauncher/，反馈闪退时附上日志即可定位。
+          - 优化长时间游戏后打开歌词页的内存与重组开销。
+
+          ### 系统实况胶囊
+          - 下载/安装游戏、整合包、模组时，进度显示在系统实况胶囊（Android 16 Live Updates / 小米焦点通知·超级岛），不支持的系统降级为进度通知。
+          - 游戏切到后台时，胶囊显示版本号与「游戏在后台运行中」，点击回到游戏。
+
+          ### 音乐断点续播
+          - 记住音源、队列与当前歌曲，闪退/退出/换版本进游戏后接着上次继续播放，不用重新进歌单选歌。
+
+          下载：通用版 XenoLauncher-1.0.9.apk；64 位机型可用 arm64-v8a 包；32 位机型用 armeabi-v7a 包（无 MobileGL）。与历版同一签名，可直接覆盖安装。SHA-256 见 SHA256SUMS.txt。
+          EOF
+          gh release create v1.0.9 --repo yydxin/Xeno-Launcher --title "Xeno-Launcher 1.0.9" --notes-file notes.md XenoLauncher-1.0.9.apk XenoLauncher-1.0.9-arm64-v8a.apk XenoLauncher-1.0.9-armeabi-v7a.apk XenoLauncher-1.0.9-source.tar.gz SHA256SUMS.txt
