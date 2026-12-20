@@ -340,12 +340,12 @@ object LyricsProvider {
      */
     fun parseYrc(text: String): List<LyricLine> {
         val out = mutableListOf<LyricLine>()
-        for (raw in text.lines()) {
+        for (raw in text.lineSequence().take(5000)) {
             val m = yrcLine.find(raw.trim()) ?: continue
-            val start = m.groupValues[1].toLong()
+            val start = m.groupValues[1].toLongOrNull() ?: continue
             val words = yrcWord.findAll(m.groupValues[3]).mapNotNull { w ->
                 val t = w.groupValues[3]
-                if (t.isEmpty()) null else LyricWord(w.groupValues[1].toLong(), w.groupValues[2].toLong(), t)
+                if (t.isEmpty()) null else LyricWord(w.groupValues[1].toLongOrNull() ?: 0L, w.groupValues[2].toLongOrNull() ?: 0L, t)
             }.toList()
             if (words.isEmpty()) continue
             val lineText = words.joinToString("") { it.text }.trim()
@@ -368,14 +368,14 @@ object LyricsProvider {
 
     fun parseLrc(text: String): List<LyricLine> {
         val out = mutableListOf<LyricLine>()
-        for (raw in text.lines()) {
+        for (raw in text.lineSequence().take(5000)) {
             val tags = mutableListOf<Long>()
             var rest = raw.trim()
             while (true) {
                 val m = timeTag.find(rest) ?: break
                 if (m.range.first != 0) break
-                val min = m.groupValues[1].toLong()
-                val sec = m.groupValues[2].toLong()
+                val min = m.groupValues[1].toLongOrNull() ?: break
+                val sec = m.groupValues[2].toLongOrNull() ?: break
                 val fracStr = m.groupValues[3]
                 val frac = when (fracStr.length) {
                     0 -> 0L
@@ -407,7 +407,18 @@ object LyricsProvider {
             if (referer != null) conn.setRequestProperty("Referer", referer)
             val code = conn.responseCode
             if (code !in 200..299) return null
-            return conn.inputStream.use { String(it.readBytes(), StandardCharsets.UTF_8) }
+            return conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (total < 2 * 1024 * 1024) {
+                    val read = input.read(buffer, 0, minOf(buffer.size, 2 * 1024 * 1024 - total))
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    total += read
+                }
+                String(out.toByteArray(), StandardCharsets.UTF_8)
+            }
         } finally {
             conn.disconnect()
         }

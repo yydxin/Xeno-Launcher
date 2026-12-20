@@ -93,7 +93,7 @@ internal object QqArtists {
         val out = ArrayList<NeteasePlaylist>()
         // 翻页按接口返回的原始条数算；out 里会跳过 albumMid 不合法的条目，不能拿它当偏移
         var begin = 0
-        while (out.size < 300) {
+        while (out.size < 300 && begin < 400) {
             val data = cgi("music.musichallAlbum.AlbumListServer", "GetAlbumList", albumParams(mid, begin, 80))
             val list = data.array("albumList")
             for (el in list) {

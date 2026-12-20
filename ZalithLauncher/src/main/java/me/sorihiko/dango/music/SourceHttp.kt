@@ -18,6 +18,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** 限流读取：最多读 [maxBytes]，防异常/超大响应撑爆游戏进程内存。 */
+internal fun java.io.InputStream.readLimited(maxBytes: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (total < maxBytes) {
+        val read = read(buffer, 0, minOf(buffer.size, maxBytes - total))
+        if (read < 0) break
+        out.write(buffer, 0, read)
+        total += read
+    }
+    return out.toByteArray()
+}
+
 /** Guest-only HTTP transport. No browser cookies, login tokens, or third-party API services. */
 internal object SourceHttp {
     fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -30,7 +44,7 @@ internal object SourceHttp {
         return JsonParser().parse(json).asJsonObject
     }
 
-    fun bytes(url: String, referer: String, maxBytes: Int = 64 * 1024 * 1024): ByteArray? {
+    fun bytes(url: String, referer: String, maxBytes: Int = 8 * 1024 * 1024): ByteArray? {
         var current = URL(url)
         repeat(6) {
             require(current.protocol == "https" || current.protocol == "http")
