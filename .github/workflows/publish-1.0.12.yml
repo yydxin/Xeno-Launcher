@@ -1,0 +1,56 @@
+name: publish-1.0.12
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-1.0.12.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download parts
+        run: |
+          set -e
+          mkdir -p /tmp/rel && cd /tmp/rel
+          curl -fsSL -o SHA256SUMS.txt https://muse.ai/files/1415359888336582/945369535234021/4wjg8vwq2u4o9pj1qxrree5n/SHA256SUMS.txt
+          curl -fsSL -o XenoLauncher-1.0.12.apk.part00 https://muse.ai/files/1415359888336582/1166387209271437/i3e2fxzkmvr9vtdnou3pp83f/XenoLauncher-1.0.12.apk.part00
+          curl -fsSL -o XenoLauncher-1.0.12.apk.part01 https://muse.ai/files/1415359888336582/1668683558051619/fuo2oyipktgsdvevwhaqexeb/XenoLauncher-1.0.12.apk.part01
+          curl -fsSL -o XenoLauncher-1.0.12.apk.part02 https://muse.ai/files/1415359888336582/1166521366166428/zhfagcmg3ihot96fprd64hi7/XenoLauncher-1.0.12.apk.part02
+          curl -fsSL -o XenoLauncher-1.0.12.apk.part03 https://muse.ai/files/1415359888336582/1908607440326816/khck8b1e8weisxocwy9811tr/XenoLauncher-1.0.12.apk.part03
+          curl -fsSL -o XenoLauncher-1.0.12.apk.part04 https://muse.ai/files/1415359888336582/2198124370793889/9mu3jaa5trpv1mjvxj0wca2s/XenoLauncher-1.0.12.apk.part04
+          curl -fsSL -o XenoLauncher-1.0.12-arm64-v8a.apk.part00 https://muse.ai/files/1415359888336582/1150186334292166/xrn19fufm4eetwp7xafnt8yu/XenoLauncher-1.0.12-arm64-v8a.apk.part00
+          curl -fsSL -o XenoLauncher-1.0.12-arm64-v8a.apk.part01 https://muse.ai/files/1415359888336582/1218910403997248/crrtlnv88wiw0t2tymo7meuv/XenoLauncher-1.0.12-arm64-v8a.apk.part01
+          curl -fsSL -o XenoLauncher-1.0.12-arm64-v8a.apk.part02 https://muse.ai/files/1415359888336582/1492459896375223/van3wjz6xycoaotdpokgbfq2/XenoLauncher-1.0.12-arm64-v8a.apk.part02
+          curl -fsSL -o XenoLauncher-1.0.12-armeabi-v7a.apk.part00 https://muse.ai/files/1415359888336582/2218067002421106/1i4ifh6157jpb7yd853qzyrp/XenoLauncher-1.0.12-armeabi-v7a.apk.part00
+          curl -fsSL -o XenoLauncher-1.0.12-armeabi-v7a.apk.part01 https://muse.ai/files/1415359888336582/4077308942409231/z6keu18dcrfavrpia6t5wvdk/XenoLauncher-1.0.12-armeabi-v7a.apk.part01
+          curl -fsSL -o XenoLauncher-1.0.12-source.zip.part00 https://muse.ai/files/1415359888336582/1701128771517074/9gj7uw9eh28fytp30ku6dxbj/XenoLauncher-1.0.12-source.zip.part00
+          curl -fsSL -o XenoLauncher-1.0.12-source.zip.part01 https://muse.ai/files/1415359888336582/1214112811566529/o1xtp4bdzpj8sdjo28lw3aki/XenoLauncher-1.0.12-source.zip.part01
+          curl -fsSL -o XenoLauncher-1.0.12-source.zip.part02 https://muse.ai/files/1415359888336582/2116705502315446/vzl8p2g2ew0osleiexqb4kww/XenoLauncher-1.0.12-source.zip.part02
+          curl -fsSL -o XenoLauncher-1.0.12-source.zip.part03 https://muse.ai/files/1415359888336582/1181297020967232/5pgqr9c4oqq8u542chn8zr86/XenoLauncher-1.0.12-source.zip.part03
+          curl -fsSL -o XenoLauncher-1.0.12-source.zip.part04 https://muse.ai/files/1415359888336582/1607178621434753/3ionu0l73urq5i3flz48u9xo/XenoLauncher-1.0.12-source.zip.part04
+          cat XenoLauncher-1.0.12.apk.part00 XenoLauncher-1.0.12.apk.part01 XenoLauncher-1.0.12.apk.part02 XenoLauncher-1.0.12.apk.part03 XenoLauncher-1.0.12.apk.part04 > XenoLauncher-1.0.12.apk
+          cat XenoLauncher-1.0.12-arm64-v8a.apk.part00 XenoLauncher-1.0.12-arm64-v8a.apk.part01 XenoLauncher-1.0.12-arm64-v8a.apk.part02 > XenoLauncher-1.0.12-arm64-v8a.apk
+          cat XenoLauncher-1.0.12-armeabi-v7a.apk.part00 XenoLauncher-1.0.12-armeabi-v7a.apk.part01 > XenoLauncher-1.0.12-armeabi-v7a.apk
+          cat XenoLauncher-1.0.12-source.zip.part00 XenoLauncher-1.0.12-source.zip.part01 XenoLauncher-1.0.12-source.zip.part02 XenoLauncher-1.0.12-source.zip.part03 XenoLauncher-1.0.12-source.zip.part04 > XenoLauncher-1.0.12-source.zip
+          sha256sum -c SHA256SUMS.txt
+          ls -la
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd /tmp/rel
+          cat > notes.md <<'EOF'
+Xeno-Launcher 1.0.12
+
+音乐播放器修复与再压缩。versionCode 10012，与之前同签名，可直接覆盖安装。
+
+- 修闪退后音乐无控制继续播：游戏进程死亡时音乐自动暂停并保存进度，1 分钟后释放进程；通知栏新增暂停/停止按钮，不用重进播放器界面；服务被系统重启也不再自动续播。
+- 再压缩内存：封面降采样 192px、图片缓存上限 8MB、歌词按需加载（没人看时不拉取不解析）、歌单/搜索列表上限 300、歌单详情 500、页面加载并发 1、播放缓冲封顶 6MB/20 秒、状态广播 2 秒。
+- 保留 1.0.11 的懒启动、暂停 1 分钟释放、默认不自动播放、仅网易云/QQ/酷狗音源、灵动岛保留。
+
+选包：arm64-v8a 包适合绝大多数手机；armeabi-v7a 适合老 32 位设备；通用包三架构全含。SHA256SUMS.txt 为校验文件。
+          EOF
+          gh release create v1.0.12 --repo yydxin/Xeno-Launcher --title "Xeno-Launcher 1.0.12" --notes-file notes.md XenoLauncher-1.0.12.apk XenoLauncher-1.0.12-arm64-v8a.apk XenoLauncher-1.0.12-armeabi-v7a.apk XenoLauncher-1.0.12-source.zip SHA256SUMS.txt
