@@ -42,15 +42,5 @@ jobs:
         run: |
           set -e
           cd /tmp/rel
-          cat > notes.md <<'EOF'
-Xeno-Launcher 1.0.12
-
-音乐播放器修复与再压缩。versionCode 10012，与之前同签名，可直接覆盖安装。
-
-- 修闪退后音乐无控制继续播：游戏进程死亡时音乐自动暂停并保存进度，1 分钟后释放进程；通知栏新增暂停/停止按钮，不用重进播放器界面；服务被系统重启也不再自动续播。
-- 再压缩内存：封面降采样 192px、图片缓存上限 8MB、歌词按需加载（没人看时不拉取不解析）、歌单/搜索列表上限 300、歌单详情 500、页面加载并发 1、播放缓冲封顶 6MB/20 秒、状态广播 2 秒。
-- 保留 1.0.11 的懒启动、暂停 1 分钟释放、默认不自动播放、仅网易云/QQ/酷狗音源、灵动岛保留。
-
-选包：arm64-v8a 包适合绝大多数手机；armeabi-v7a 适合老 32 位设备；通用包三架构全含。SHA256SUMS.txt 为校验文件。
-          EOF
+          echo WGVuby1MYXVuY2hlciAxLjAuMTIKCumfs+S5kOaSreaUvuWZqOS/ruWkjeS4juWGjeWOi+e8qeOAgnZlcnNpb25Db2RlIDEwMDEy77yM5LiO5LmL5YmN5ZCM562+5ZCN77yM5Y+v55u05o6l6KaG55uW5a6J6KOF44CCCgotIOS/rumXqumAgOWQjumfs+S5kOaXoOaOp+WItue7p+e7reaSre+8mua4uOaIj+i/m+eoi+atu+S6oeaXtumfs+S5kOiHquWKqOaaguWBnOW5tuS/neWtmOi/m+W6pu+8jDEg5YiG6ZKf5ZCO6YeK5pS+6L+b56iL77yb6YCa55+l5qCP5paw5aKe5pqC5YGcL+WBnOatouaMiemSru+8mOS4jeeUqOmHjei/m+aSreaUvuWZqOeVjOmdou+8m+acjeWKoeiiq+ezu+e7n+mHjeWQr+S5n+S4jeWGjeiHquWKqOe7reaSreOAggotIOWGjeWOi+e8qeWGheWtmO+8muWwgemdoumZjemHh+agtyAxOTJweOOAgeWbvueJh+e8k+WtmOS4iumZkCA4TULjgIHmrYzor43mjInpnIDliqDovb3vvIjmsqHkurrnnIvml7bkuI3mi4nlj5bkuI3op6PmnpDvvInjgIHmrYzljZUv5pCc57Si5YiX6KGo5LiK6ZmQIDMwMOOAgeatjOWNleivpuaDhSA1MDDjgIHpobXpnaLliqDovb3lubblj5EgMeOAgeaSreaUvue8k+WGsuWwgemhtiA2TUIvMjAg56eS44CB54q25oCB5bm/5pKtIDIg56eS44CCCi0g5L+d55WZIDEuMC4xMSDnmoTmh5LlkK/liqjjgIHmmoLlgZwgMSDliIbpkp/ph4rmlL7jgIHpu5jorqTkuI3oh6rliqjmkq3mlL7jgIHku4XnvZHmmJPkupEvUVEv6YW354uX6Z+z5rqQ44CB54G15Yqo5bKb5L+d55WZ44CCCgrpgInljIXvvJphcm02NC12OGEg5YyF6YCC5ZCI57ud5aSn5aSa5pWw5omL5py677ybYXJtZWFiaS12N2Eg6YCC5ZCI6ICBIDMyIOS9jeiuvuWkh++8m+mAmueUqOWMheS4ieaetuaehOWFqOWQq+OAglNIQTI1NlNVTVMudHh0IOS4uuagoemqjOaWh+S7tuOAgg== | base64 -d > notes.md
           gh release create v1.0.12 --repo yydxin/Xeno-Launcher --title "Xeno-Launcher 1.0.12" --notes-file notes.md XenoLauncher-1.0.12.apk XenoLauncher-1.0.12-arm64-v8a.apk XenoLauncher-1.0.12-armeabi-v7a.apk XenoLauncher-1.0.12-source.zip SHA256SUMS.txt
