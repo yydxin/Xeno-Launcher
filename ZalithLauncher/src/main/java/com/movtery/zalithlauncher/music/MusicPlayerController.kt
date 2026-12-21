@@ -125,6 +125,10 @@ object MusicPlayerController {
 
     fun setLyricsVisible(visible: Boolean) {
         lyricsVisible = visible
+        // 歌词按需加载：没人看时不拉取/不解析，切到歌词页或灵动岛显示时才加载
+        if (visible && lyrics == null && loadJob?.isActive != true) {
+            currentTrack?.let { loadLyrics(it, generation) }
+        }
     }
 
     /** 位置插值锚点：快照每秒到一次，歌词逐字靠本地插值平滑推进 */
@@ -690,6 +694,7 @@ object MusicPlayerController {
     }
 
     private fun loadLyrics(track: NeteaseTrack, gen: Int) {
+        if (!lyricsVisible) return
         lyricsJob?.cancel()
         lyricsJob = scope.launch {
             val loaded = withContext(Dispatchers.IO) {

@@ -163,7 +163,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizeBytes(12L * 1024 * 1024) // 12MB（封面已降采样，压低游戏进程图片缓存上限）
+                    .maxSizeBytes(8L * 1024 * 1024) // 8MB（封面已降采样，压低游戏进程图片缓存上限）
                     .weakReferencesEnabled(true) //弱引用
                     .build()
             }

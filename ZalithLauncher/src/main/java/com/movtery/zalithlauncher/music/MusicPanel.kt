@@ -121,11 +121,11 @@ internal enum class MusicPage { HOME, SEARCH, CHARTS, MY_PLAYLISTS, PLAYLIST, AR
  * 异常 URL 直接返回 null 显示占位背景。
  */
 @Composable
-internal fun coverRequest(url: String?, sizePx: Int = 256): ImageRequest? {
+internal fun coverRequest(url: String?, sizePx: Int = 192): ImageRequest? {
     val clean = url?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") || it.startsWith("content://") || it.startsWith("file://") }
         ?: return null
     val context = LocalContext.current
-    // 降采样：列表封面 256px 约 256KB/张（原 400px 约 640KB），
+    // 降采样：列表封面 192px 约 144KB/张（原 400px 约 640KB），
     // 游戏进程里歌单滑动不再堆大图；正在播放大图才用 512px
     return remember(clean, sizePx) {
         ImageRequest.Builder(context)
@@ -161,7 +161,7 @@ internal fun sourceIcon(source: MusicSource): Int = when (source) {
 // 全局并发上限：切页取消不了正在阻塞的网络/分页加载，快速连点会叠加
 // 多份首页/账号/歌单加载抢内存，是不稳定闪退的主因之一。最多同时跑 2 份，
 // 其余排队等待（排队中被取消则直接放弃，不再启动新加载）。
-private val musicLoadSemaphore = Semaphore(2)
+private val musicLoadSemaphore = Semaphore(1)
 
 internal suspend fun <T> ioCatching(block: () -> T): Result<T> =
     musicLoadSemaphore.withPermit {
@@ -530,7 +530,7 @@ private fun PlaylistGridPage(
         playlists = null
         error = null
         val result = ioCatching { loader() }
-        result.onSuccess { playlists = it.take(500) }
+        result.onSuccess { playlists = it.take(300) }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -585,8 +585,8 @@ private fun MyPlaylistsPage(
                 }
             }
         result.onSuccess { (lists, albums) ->
-            playlists = lists.take(500)
-            savedAlbums = albums.take(500)
+            playlists = lists.take(300)
+            savedAlbums = albums.take(300)
         }.onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -676,7 +676,7 @@ private fun PlaylistDetailPage(
         tracks = null
         error = null
         val result = ioCatching { MusicSources.api(source).playlistTracks(playlist.id) }
-        result.onSuccess { tracks = it.take(1000) }
+        result.onSuccess { tracks = it.take(500) }
             .onFailure { error = "加载失败：${it.message ?: it.javaClass.simpleName}" }
     }
 
@@ -758,7 +758,7 @@ private fun SearchPage(
             val result = ioCatching { MusicSources.api(searchSource).search(keyword) }
             if (generation != searchGeneration || searchSource != source) return@launch
             searching = false
-            result.onSuccess { results = it.take(500) }
+            result.onSuccess { results = it.take(300) }
                 .onFailure { error = "搜索失败：${it.message ?: it.javaClass.simpleName}" }
         }
     }

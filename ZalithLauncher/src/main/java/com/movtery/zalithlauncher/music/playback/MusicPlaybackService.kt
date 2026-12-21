@@ -76,6 +76,9 @@ class MusicPlaybackService : Service() {
     private val messenger = Messenger(handler)
     private val clients = mutableSetOf<Messenger>()
 
+    /** 客户端（游戏进程）死亡监听：游戏崩溃/被杀后自动暂停，不让音乐无控制地继续播 */
+    private val clientDeathRecipients = mutableMapOf<Messenger, IBinder.DeathRecipient>()
+
     private var queue: List<PlaybackTrack> = emptyList()
     private var currentIndex: Int = -1
     private var repeatMode: Int = PlaybackContract.REPEAT_OFF
@@ -135,7 +138,7 @@ class MusicPlaybackService : Service() {
                 broadcastState(includeQueue = false)
                 if (++tickCount % 5 == 0) saveState()
             }
-            handler.postDelayed(this, 1000L)
+            handler.postDelayed(this, 2000L)
         }
     }
 
@@ -155,7 +158,7 @@ class MusicPlaybackService : Service() {
                 // 独立内存预算：限制缓冲时长，避免播放进程内存无限膨胀
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(10_000, 20_000, 2_000, 4_000)
-                    .setTargetBufferBytes(8 * 1024 * 1024)
+                    .setTargetBufferBytes(6 * 1024 * 1024)
                     .build()
             )
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -210,8 +213,33 @@ class MusicPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // START_STICKY 重启时 intent 为 null：上次在播就恢复续播（最多丢约 5 秒进度）
-        if (intent == null && restored && wasPlaying) resume()
+        when (intent?.action) {
+            ACTION_PAUSE -> {
+                player.pause()
+                saveState()
+                broadcastState(includeQueue = false)
+                scheduleIdleShutdown()
+            }
+            ACTION_RESUME -> resume()
+            ACTION_STOP -> {
+                player.stop()
+                pendingPrepare = queue.isNotEmpty()
+                restoredPositionMs = 0L
+                wasPlaying = false
+                stopForegroundInternal()
+                saveState()
+                broadcastState(includeQueue = false)
+                scheduleIdleShutdown()
+            }
+            null -> {
+                // START_STICKY 重启且游戏进程不在：不自动续播（默认关），等用户点播放
+                if (restored && wasPlaying) {
+                    wasPlaying = false
+                    saveState()
+                    scheduleIdleShutdown()
+                }
+            }
+        }
         return START_STICKY
     }
 
@@ -247,10 +275,24 @@ class MusicPlaybackService : Service() {
         data.classLoader = PlaybackTrack::class.java.classLoader
         when (msg.what) {
             PlaybackContract.MSG_REGISTER -> {
-                msg.replyTo?.let { clients.add(it) }
+                msg.replyTo?.let { client ->
+                    clients.add(client)
+                    if (!clientDeathRecipients.containsKey(client)) {
+                        val recipient = IBinder.DeathRecipient {
+                            handler.post { onClientDied(client) }
+                        }
+                        runCatching { client.binder.linkToDeath(recipient, 0) }
+                            .onSuccess { clientDeathRecipients[client] = recipient }
+                    }
+                }
                 sendState(msg.replyTo, includeQueue = true)
             }
-            PlaybackContract.MSG_UNREGISTER -> msg.replyTo?.let { clients.remove(it) }
+            PlaybackContract.MSG_UNREGISTER -> msg.replyTo?.let { client ->
+                clients.remove(client)
+                clientDeathRecipients.remove(client)?.let { recipient ->
+                    runCatching { client.binder.unlinkToDeath(recipient, 0) }
+                }
+            }
             PlaybackContract.MSG_PLAY -> {
                 val newQueue = PlaybackContract.readQueue(data)?.toList().orEmpty()
                 if (newQueue.isNotEmpty()) {
@@ -308,6 +350,23 @@ class MusicPlaybackService : Service() {
                 broadcastState(includeQueue = false)
             }
         }
+    }
+
+    /**
+     * 游戏进程死亡（崩溃/被系统杀）：立刻暂停并保存进度，1 分钟后释放进程。
+     * 修「闪退后音乐还在播、必须重进播放器才能暂停」。
+     */
+    private fun onClientDied(client: Messenger) {
+        clients.remove(client)
+        clientDeathRecipients.remove(client)
+        Log.i(TAG, "game process died, pausing music")
+        if (::player.isInitialized && (player.isPlaying || player.playWhenReady)) {
+            player.pause()
+        }
+        wasPlaying = false
+        saveState()
+        stopForegroundInternal()
+        scheduleIdleShutdown()
     }
 
     private fun resume() {
@@ -548,12 +607,31 @@ class MusicPlaybackService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
+        fun actionIntent(action: String, requestCode: Int): PendingIntent =
+            PendingIntent.getService(
+                this, requestCode,
+                Intent(this, MusicPlaybackService::class.java).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(track?.title ?: "XenoLauncher 音乐")
             .setContentText(track?.artist ?: "")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            // 通知栏直接暂停/停止，不用重进游戏播放器界面
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_pause, "暂停",
+                    actionIntent(ACTION_PAUSE, 1)
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_menu_close_clear_cancel, "停止",
+                    actionIntent(ACTION_STOP, 2)
+                ).build()
+            )
             .build()
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -578,5 +656,8 @@ class MusicPlaybackService : Service() {
         private const val CHANNEL_ID = "music_playback"
         private const val NOTIFICATION_ID = 2001
         private const val IDLE_SHUTDOWN_MS = 60_000L
+        private const val ACTION_PAUSE = "com.movtery.zalithlauncher.music.PAUSE"
+        private const val ACTION_RESUME = "com.movtery.zalithlauncher.music.RESUME"
+        private const val ACTION_STOP = "com.movtery.zalithlauncher.music.STOP"
     }
 }
