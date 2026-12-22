@@ -178,7 +178,7 @@ fun AboutInfoScreen(
                         val launcherName = remember { launcherName() }
 
                         LinkIconItem(
-                            icon = painterResource(R.drawable.img_launcher),
+                            icon = painterResource(R.drawable.img_zalithlauncher2),
                             title = "ZalithLauncher2",
                             text = stringResource(R.string.xzlc_about_fork_text) + "\n" +
                                 stringResource(R.string.xzlc_about_fork_license),
@@ -206,14 +206,14 @@ fun AboutInfoScreen(
                             openLink = { openLink("https://github.com/chthollyphile/folia-major") }
                         )
                         LinkIconItem(
-                            icon = painterResource(R.drawable.ic_source_qishui),
+                            icon = painterResource(R.drawable.img_qishui),
                             title = stringResource(R.string.xzlc_about_qishui_title),
                             text = stringResource(R.string.xzlc_about_qishui_text) + "\n" +
                                 stringResource(R.string.xzlc_about_qishui_license),
                             openLink = { openLink("https://github.com/guowenye/qishui-api") }
                         )
                         LinkIconItem(
-                            icon = painterResource(R.drawable.ic_source_bodian),
+                            icon = painterResource(R.drawable.img_bodian),
                             title = stringResource(R.string.xzlc_about_bodian_title),
                             text = stringResource(R.string.xzlc_about_bodian_text) + "\n" +
                                 stringResource(R.string.xzlc_about_bodian_license),

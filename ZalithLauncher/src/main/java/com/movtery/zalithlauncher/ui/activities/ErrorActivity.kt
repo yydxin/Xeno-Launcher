@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.COPY_LABEL_LINK
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
+import com.movtery.zalithlauncher.utils.CrashLog
 import com.movtery.zalithlauncher.ui.screens.main.ErrorScreen
 import com.movtery.zalithlauncher.ui.screens.main.crashlogs.ShareLinkOperation
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
@@ -161,6 +162,7 @@ class ErrorActivity : BaseAppCompatActivity() {
                             viewModel.operation = ShareLinkOperation.Tip
                         },
                         onRestartClick = {
+                            CrashLog.breadcrumb("error screen: restart launcher clicked")
                             ProcessPhoenix.triggerRebirth(this@ErrorActivity)
                         },
                         onExitClick = { finish() },

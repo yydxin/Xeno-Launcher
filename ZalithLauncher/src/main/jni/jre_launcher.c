@@ -92,6 +92,8 @@ static void abort_waiter_setup() {
 
     for (size_t i = 0; i < ntracked; i++)
     {
+        // 必须清零：sa_mask / sa_flags 否则是栈上未初始化的垃圾值，会被一并装进内核
+        memset(&sigactions[i], 0, sizeof(struct sigaction));
         sigaddset(&abort_waiter_data.tracked_sigset, tracked_signals[i]);
         sigactions[i].sa_handler = abort_waiter_handler;
     }
@@ -125,14 +127,32 @@ static jint launchJVM(int margc, char** margv) {
    struct sigaction clean_sa;
    memset(&clean_sa, 0, sizeof (struct sigaction));
 
+   /*
+    * XenoLauncher (1.0.14): do NOT reset bionic's reserved real-time signals (32 .. SIGRTMIN-1).
+    *
+    * The Compose UI / MusicPlayerController (Android ART, libcore) and the HotSpot JVM live in the
+    * SAME process (:game), so libcore is still alive while the JVM starts. bionic reserves
+    * __SIGRTMIN..__SIGRTMIN+9 (32..41): 32 POSIX timers, 33 libbacktrace, 34 libcore,
+    * 35 debuggerd, 36..41 profilers/fdtrack/coverage...
+    * libcore's AsynchronousCloseMonitor installs its handler on __SIGRTMIN+2 (34) and uses
+    * pthread_kill(thread, 34) to wake threads blocked in read()/write() when another thread closes
+    * that fd (FileInputStream / FileOutputStream / FileChannel.close() ->
+    * IoBridge.closeAndSignalBlockedThreads). If signal 34 is reset to SIG_DFL, every such wake-up
+    * terminates the whole :game process with SIGRTMIN+2: the exit record shows
+    * "SIGNALED(2) status=34 importance=100" with no Java exception and no crash file.
+    */
+   const int reserved_rt_end = SIGRTMIN; // bionic: 32 + __SIGRT_RESERVED(10) = 42
    for (int sigid = SIGHUP; sigid < NSIG; sigid++)
    {
+       if (sigid >= 32 && sigid < reserved_rt_end)
+           continue;
        if (sigid == SIGSEGV)
            clean_sa.sa_handler = SIG_IGN;
        else clean_sa.sa_handler = SIG_DFL;
 
        sigaction(sigid, &clean_sa, NULL);
    }
+   LOG_TO_I("Signal cleanup done, preserved reserved RT signals 32..%d", reserved_rt_end - 1);
 
    abort_waiter_setup();
    // Boardwalk: silence

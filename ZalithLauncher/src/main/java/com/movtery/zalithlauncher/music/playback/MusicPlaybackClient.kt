@@ -29,12 +29,13 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
+import android.util.Log
 
 /**
  * 播放服务客户端，运行在游戏进程（:game）。
  *
- * - bind 前先 startService，让服务具备 START_STICKY 语义：
- *   游戏进程退出/被杀后音乐进程独立存活，回来重绑即可拿到快照。
+ * - bind 前先 startService，让服务不因客户端临时解绑而销毁；
+ *   服务自身返回 START_NOT_STICKY，被杀后不会由系统空拉起空进程。
  * - 服务进程被系统杀掉时绑定保留，系统重建服务后自动重连并重新注册；
  *   断开期间的命令暂存（10 秒内有效），重连后按序补发。
  * - 所有回调都在主线程。
@@ -56,17 +57,23 @@ class MusicPlaybackClient(
     private val pending = ArrayDeque<PendingCommand>()
 
     private val replyHandler = Handler(Looper.getMainLooper()) { msg ->
-        when (msg.what) {
-            PlaybackContract.MSG_STATE_CHANGED ->
-                onSnapshot(PlaybackSnapshot.fromBundle(msg.data ?: Bundle()))
-            PlaybackContract.MSG_TRACK_ENDED ->
-                onTrackEnded(msg.data?.getString(PlaybackContract.KEY_TRACK_ID))
-            PlaybackContract.MSG_IDLE_SHUTDOWN -> onIdleShutdown()
-            PlaybackContract.MSG_ERROR ->
-                onError(
-                    msg.data?.getString(PlaybackContract.KEY_ERROR_MESSAGE) ?: "播放失败",
-                    msg.data?.getString(PlaybackContract.KEY_TRACK_ID)
-                )
+        // 1.0.14: 整个分发包在 runCatching 里。此前 PlaybackSnapshot.fromBundle 裸奔，
+        // 服务进程刚死时 parcel 解码失败会变成 :game 主线程未捕获异常 -> 整个启动器闪退
+        runCatching {
+            when (msg.what) {
+                PlaybackContract.MSG_STATE_CHANGED ->
+                    onSnapshot(PlaybackSnapshot.fromBundle(msg.data ?: Bundle()))
+                PlaybackContract.MSG_TRACK_ENDED ->
+                    onTrackEnded(msg.data?.getString(PlaybackContract.KEY_TRACK_ID))
+                PlaybackContract.MSG_IDLE_SHUTDOWN -> onIdleShutdown()
+                PlaybackContract.MSG_ERROR ->
+                    onError(
+                        msg.data?.getString(PlaybackContract.KEY_ERROR_MESSAGE) ?: "播放失败",
+                        msg.data?.getString(PlaybackContract.KEY_TRACK_ID)
+                    )
+            }
+        }.onFailure {
+            Log.w(TAG, "handle reply ${msg.what} failed: ${it.javaClass.simpleName}")
         }
         true
     }
@@ -174,6 +181,7 @@ class MusicPlaybackClient(
     }
 
     companion object {
+        private const val TAG = "MusicPlaybackClient"
         private const val MAX_PENDING = 20
         private const val PENDING_TTL_MS = 10_000L
     }

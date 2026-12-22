@@ -44,6 +44,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.movtery.zalithlauncher.utils.CrashLog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -60,7 +61,8 @@ import kotlin.random.Random
  * - 当前曲目结束时发 MSG_TRACK_ENDED，由客户端决定下一首（重新取址），
  *   服务不自动切歌，避免两边队列状态不一致。
  * - 播放状态单写落盘到 filesDir/music_playback/state.json（原子替换），
- *   进程被系统杀后 START_STICKY 重启可恢复到上次位置续播。
+ *   客户端重新绑定时按保存状态恢复；服务不返回 START_STICKY（1.0.14 起），
+ *   被系统杀后不再由系统空拉起一个没有客户端、空转 60 秒再自杀的进程。
  *
  * 注意：本进程的 Application 只做最小初始化（见 ZLApplication），
  * 这里不要用 Logger/MMKV/设置等依赖完整初始化的组件，只用 android.util.Log。
@@ -91,6 +93,9 @@ class MusicPlaybackService : Service() {
     private var restoredPositionMs: Long = 0L
     private var tickCount: Int = 0
 
+    /** 自释放只允许执行一次（1 分钟内可能同时收到 trim/low memory 等多个触发） */
+    private var releasing = false
+
     /**
      * 暂停满 1 分钟自释放：保存状态、通知客户端解绑后杀掉本进程，
      * 不让 :music 在不播放时一直占内存（约 35MB PSS）。
@@ -116,15 +121,19 @@ class MusicPlaybackService : Service() {
     }
 
     private fun shutdownIdle() {
+        if (releasing) return
+        releasing = true
         Log.i(TAG, "idle 60s, releasing music process")
+        runCatching { CrashLog.breadcrumb("music idle: self-release :music process") }
         runCatching { player.pause() }
         wasPlaying = false
         saveState()
         broadcastEvent(PlaybackContract.MSG_IDLE_SHUTDOWN)
         stopForegroundInternal()
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(idleShutdown)
         // 给广播和客户端解绑留一点时间，再停服务并杀进程清内存；
-        // 先 stopSelf 避免 START_STICKY 把进程重新拉起
+        // 先 stopSelf（且 onStartCommand 已改为 START_NOT_STICKY）避免系统把进程重新拉起
         handler.postDelayed({
             runCatching { if (::player.isInitialized) player.release() }
             stopSelf()
@@ -232,7 +241,7 @@ class MusicPlaybackService : Service() {
                 scheduleIdleShutdown()
             }
             null -> {
-                // START_STICKY 重启且游戏进程不在：不自动续播（默认关），等用户点播放
+                // 系统用 null intent 重建服务（历史遗留路径）：不自动续播（默认关），等用户点播放
                 if (restored && wasPlaying) {
                     wasPlaying = false
                     saveState()
@@ -240,7 +249,9 @@ class MusicPlaybackService : Service() {
                 }
             }
         }
-        return START_STICKY
+        // 不返回 START_STICKY：客户端用 startService + bindService 管理生命周期，
+        // 被系统杀掉/自释放后不需要系统空拉起一个没有客户端的服务进程（会空转 60 秒再自杀）
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
@@ -613,12 +624,16 @@ class MusicPlaybackService : Service() {
                 Intent(this, MusicPlaybackService::class.java).setAction(action),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-        val notification = Notification.Builder(this, CHANNEL_ID)
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(track?.title ?: "XenoLauncher 音乐")
             .setContentText(track?.artist ?: "")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             // 通知栏直接暂停/停止，不用重进游戏播放器界面
             .addAction(
                 Notification.Action.Builder(
@@ -632,7 +647,11 @@ class MusicPlaybackService : Service() {
                     actionIntent(ACTION_STOP, 2)
                 ).build()
             )
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // 媒体播放通知需要立即显示，不要被系统延迟到 10 秒后
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        val notification = builder.build()
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -643,12 +662,13 @@ class MusicPlaybackService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
         }.onFailure {
-            Log.w(TAG, "startForeground failed: ${it.javaClass.simpleName}")
+            Log.w(TAG, "startForeground failed: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
     private fun stopForegroundInternal() {
-        runCatching { stopForeground(STOP_FOREGROUND_DETACH) }
+        // REMOVE：暂停/停止后不再残留一条无法操作的旧通知；之前用 DETACH 会留一条僵尸通知
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
     }
 
     companion object {

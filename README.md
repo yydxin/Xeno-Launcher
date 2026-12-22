@@ -8,9 +8,9 @@
 
 ## 当前版本
 
-- **1.0.6 / versionCode 10006**（基于上游 ZalithLauncher2 2.9.3）
+- **1.0.14 / versionCode 10014**（基于上游 ZalithLauncher2 2.9.3）
 - 应用包名：`io.github.yydxin.xenolauncher`
-- 本次 APK：**arm64-v8a**，Android 8.0（API 26）及以上
+- 本次 APK：**arm64-v8a（V8）、armeabi-v7a（V7）、通用版（universal）**，Android 8.0（API 26）及以上
 - 安装包和 SHA-256 校验文件放在 [Releases](https://github.com/yydxin/Xeno-Launcher/releases)，不混入源码提交。
 
 ## 主要功能
@@ -19,7 +19,7 @@
 - **液态玻璃界面**：统一卡片、按钮、导航栏、对话框、菜单与弹层，提供独立范围开关及调试工坊。
 - **内置 MobileGL（MGL）渲染器（DirectVulkan/DirectGLES、可选 ANGLE、应用内库更新；来自 [MobileGL-Android-Plugin](https://github.com/tfgh6/MobileGL-Android-Plugin)，LGPL-3.0，仅 arm64-v8a/x86_64）。
 
-Dango Music 音乐播放器**：游戏菜单 NoteWeaver 下方入口，网易云音乐 / QQ音乐 / 酷狗音乐扫码登录，另支持 Navidrome、本地音乐库、飞牛音乐（平台接入参考 [Folia](https://github.com/chthollyphile/folia-major)，作者 chthollyphile，AGPL-3.0）、汽水音乐（接口参考 [qishui-api](https://github.com/guowenye/qishui-api)，MIT）与波点音乐（协议移植自 [bodian-music-api](https://github.com/Mintcolour/bodian-music-api)，AGPL-3.0）；搜索、播放、歌单、排行榜与逐字歌词，移植自 [DangoMusic](https://github.com/Sorihiko/DangoMusic)（作者 Sorihiko，GPL-3.0）。
+- **Dango Music 音乐播放器**：游戏菜单 NoteWeaver 下方入口，网易云音乐 / QQ音乐 / 酷狗音乐扫码登录；播放引擎运行在独立的 `:music` 进程，支持搜索、播放、歌单、排行榜与逐字歌词，移植自 [DangoMusic](https://github.com/Sorihiko/DangoMusic)（作者 Sorihiko，GPL-3.0）。
 - **整合包管理**：包含来源识别、更新计划、备份和回滚逻辑，保留存档等受保护文件。
 - **独立更新检查**：查询本仓库的 GitHub Releases，包含包信息、SHA-256 和签名检查逻辑。
 
@@ -85,7 +85,7 @@ bash gradlew --no-daemon -Darch=arm64 \
 
 ## 限制与注意事项
 
-- 本次 APK 仅面向 ARM64，不是全 ABI 安装包。
+- 渲染增强库（MobileGlues / MobileGL 等）只提供 arm64-v8a 版本，armeabi-v7a 与通用包以基础渲染为主。
 - 当前发布构建未配置 `OAUTH_CLIENT_ID` 和 `CURSEFORGE_API_KEY`，相关登录或下载能力可能受限；不得把私人凭据写进代码。
 - 光线追踪页面目前是能力检测与设置入口，不包含光追 Mod 或光影包，也不保证设备支持或实际画面改变。
 - 调试时以设置页显示的实际配置目录为准，不要默认检查公共 `/sdcard/MG` 目录。

@@ -141,6 +141,7 @@ import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderOperation
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
 import com.movtery.zalithlauncher.ui.theme.backgroundColor
 import com.movtery.zalithlauncher.ui.toAndroidString
+import com.movtery.zalithlauncher.utils.CrashLog
 import com.movtery.zalithlauncher.utils.computeGameDisplayLayout
 import com.movtery.zalithlauncher.utils.computeGameRenderSize
 import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
@@ -745,6 +746,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
+        CrashLog.breadcrumb("launcher exit code=$exitCode isSignal=$isSignal")
         stopAllService()
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session

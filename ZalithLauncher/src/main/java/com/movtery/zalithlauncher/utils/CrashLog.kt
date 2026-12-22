@@ -186,6 +186,18 @@ object CrashLog {
             appendLine("XenoLauncher crash log export")
             appendLine("Exported: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(now)}")
             appendLine("Crash files: ${files.size}")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.PRODUCT})")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
+            appendLine("App version: ${runCatching {
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                @Suppress("DEPRECATION")
+                "${info.versionName} (${info.versionCode})"
+            }.getOrDefault("unknown")}")
+            appendLine("Total memory: ${runCatching {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+                "${mem.totalMem / 1024 / 1024}MB"
+            }.getOrDefault("unknown")}")
             appendLine()
             files.forEach { f ->
                 appendLine("==================== ${f.name} ====================")
