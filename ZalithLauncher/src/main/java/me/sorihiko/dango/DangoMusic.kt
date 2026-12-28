@@ -31,9 +31,11 @@ class DangoMusic private constructor(dir: File) {
 
         /** XenoLauncher 在首次打开音乐播放器时调用，传入应用私有目录下的子目录。 */
         @JvmStatic
+        @Synchronized
         fun init(dir: File) {
             if (::instance.isInitialized) return
-            dir.mkdirs()
+            // 目录建不出来也继续：后续凭证读写各自兜底，不在此崩
+            runCatching { if (!dir.isDirectory) dir.mkdirs() }
             instance = DangoMusic(dir)
         }
 

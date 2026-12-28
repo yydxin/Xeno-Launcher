@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -57,6 +58,9 @@ fun AppearanceSettingsScreen(
         Triple(NormalNavKey.Settings.Appearance, settingsScreenKey, false)
     ) { isVisible ->
         val tier = AllSettings.glassTierOverride.state.resolve()
+        // 主题在 AnimatedColumn 外读取：切换默认/液态玻璃时本页立即重组，
+        // 工坊区块随之增删，不必离开外观页重进才出现（1.0.30 切换后不灵）。
+        val glassTheme = AllSettings.glassTheme.state
 
         AnimatedColumn(
             modifier = Modifier
@@ -89,10 +93,31 @@ fun AppearanceSettingsScreen(
 
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
+                        position = CardPosition.Middle,
                         title = "当前渲染档位",
                         summary = tier.displayName,
                         onClick = {}
+                    )
+
+                    EnumSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom,
+                        unit = AllSettings.animationStyle,
+                        entries = com.movtery.zalithlauncher.setting.enums.AnimationStyle.entries,
+                        title = "切换动画",
+                        summary = "页面切换效果，默认与液态玻璃主题都能用",
+                        getRadioText = { style ->
+                            when (style) {
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.FADE -> "淡入淡出"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.SLIDE -> "左右滑动"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.VERTICAL -> "上下切换"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.SCALE -> "缩放"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.RISE -> "上浮"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.ONESHOT -> "一镜到底（测试）"
+                                com.movtery.zalithlauncher.setting.enums.AnimationStyle.NONE -> "无动画"
+                            }
+                        },
+                        getRadioEnable = { true }
                     )
                 }
             }
@@ -143,11 +168,44 @@ fun AppearanceSettingsScreen(
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
+                        position = CardPosition.Middle,
                         unit = AllSettings.glassScopeButtons,
                         title = "按钮",
                         summary = "启动、操作与图标按钮，独立于卡片和顶栏开关"
                     )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = AllSettings.glassLiquidComponents,
+                        title = "液态玻璃组件",
+                        summary = "开启后按钮、开关、滑杆、复选与单选换成苹果风液态玻璃组件，颜色跟随颜色主题（需先开启液态玻璃主题）"
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = AllSettings.glassFloatingTopBar,
+                        title = "悬浮顶栏",
+                        summary = "液态玻璃模式下顶栏改悬浮式：左独立返回按钮+标题，右五键滑动液态栏；关掉变回原顶栏"
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = AllSettings.glassFloatingSideBar,
+                        title = "悬浮侧栏",
+                        summary = "液态玻璃模式下设置/下载左侧竖栏移到顶栏下方横向悬浮栏；关掉变回左侧竖栏"
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom,
+                        unit = AllSettings.glassNavStyleAlh,
+                        title = "悬浮栏样式（实验功能）",
+                        summary = "开=清透液态大胶囊（图标上字下）；关=17版紧凑横排"
+                    )
+
                 }
             }
 
@@ -191,16 +249,16 @@ fun AppearanceSettingsScreen(
                 }
             }
 
-            AnimatedItem { ctx ->
-                SettingsCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animated(ctx),
-                    position = CardPosition.Single,
-                    title = "参数与预设请到「玻璃调试工坊」",
-                    summary = stringResource(R.string.appearance_studio_hint),
-                    onClick = {}
-                )
+            if (glassTheme != GlassTheme.DEFAULT) {
+                // key(主题)：每次切回液态玻璃都给工坊一份全新组合，等同于重进外观页；
+                // 外层不再套 .animated(ctx) 入场动画——工坊内部已有自己的 AnimatedColumn，
+                // 双层动画在切换后可能把外层 alpha 卡在 0，表现为往下滑工坊不见了。
+                key(glassTheme) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text("玻璃调试工坊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
+                        GlassStudioScreen(key, settingsScreenKey, mainScreenKey, embedded = true)
+                    }
+                }
             }
         }
     }

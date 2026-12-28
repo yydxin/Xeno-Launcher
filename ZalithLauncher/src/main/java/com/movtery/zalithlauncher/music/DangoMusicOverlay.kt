@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
@@ -53,6 +54,9 @@ object DangoMusicUiState {
 @Composable
 fun DangoMusicOverlay() {
     val open = DangoMusicUiState.open
+    // 播放器窗口大小倍率（播放器设置里可调）：默认 1.0=原大小 95%×92%
+    MusicPlayerController.loadUiPrefs(LocalContext.current)
+    val overlayScale = MusicPlayerController.overlayScale
     BackHandler(enabled = open) {
         DangoMusicUiState.open = false
     }
@@ -78,8 +82,8 @@ fun DangoMusicOverlay() {
             )
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .fillMaxHeight(0.92f),
+                    .fillMaxWidth(0.95f * overlayScale)
+                    .fillMaxHeight(0.92f * overlayScale),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = cardColor(false),
                 contentColor = onCardColor(),

@@ -18,26 +18,34 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 private const val TAG = "GlassConfig"
 
 /**
- * 液态玻璃的渲染参数。
+ * 液态玻璃的渲染参数（1.0.15 按 Kyant0/AndroidLiquidGlass 官方 catalog 配方重置）。
  *
- * 所有参数都会原样交给 `io.github.kyant0:backdrop` 的效果链：
- * `blur` → `lens`（折射/色散）→ 染色 → 高光/阴影。
- * 单位说明：`blurRadius`/`refractionHeight`/`shadowRadius`/`cornerRadius`/`borderWidth` 为 dp 语义，
- * `refractionAmount` 是 0..1 的强度，`highlightIntensity` 是 0..2 的倍率。
+ * 效果链顺序与官方一致：`colorControls`（鲜艳度）→ `blur` → `lens`（折射/色散），
+ * 再叠染色面、高光、外阴影与内阴影。默认值取官方卡片/栏配方：
+ * blur 8dp、lens(24dp, 32dp)、saturation 1.5、染色 alpha 0.28。
+ * 单位：`blurRadius`/`refractionHeight`/`refractionAmount`/`shadowRadius`/
+ * `innerShadowRadius`/`cornerRadius`/`borderWidth` 均为 dp；
+ * 注意 `refractionAmount` 在 backdrop 里也是像素量（旧版误传 0..1，几乎没有折射）。
+ * `saturation` 1 为原色、1.5 为官方 vibrancy；`pressScale` 为按压放大倍率（官方按钮按压变大）。
  */
 data class GlassConfig(
-    val blurRadius: Float = 18f,
-    val refractionHeight: Float = 26f,
-    val refractionAmount: Float = 0.55f,
-    val chromaticAberration: Boolean = true,
-    val depthEffect: Boolean = true,
+    val blurRadius: Float = 8f,
+    val refractionHeight: Float = 24f,
+    val refractionAmount: Float = 32f,
+    val saturation: Float = 1.5f,
+    val chromaticAberration: Boolean = false,
+    val depthEffect: Boolean = false,
     val tintColor: Long = 0x33FFFFFF,
-    val tintAlpha: Float = 0.22f,
-    val highlightIntensity: Float = 0.8f,
-    val shadowRadius: Float = 14f,
+    val tintAlpha: Float = 0.28f,
+    val highlightIntensity: Float = 1f,
+    val shadowRadius: Float = 24f,
+    val innerShadowRadius: Float = 16f,
+    val innerShadowAlpha: Float = 0.35f,
     val cornerRadius: Float = 28f,
-    val borderWidth: Float = 1f,
-    val pressScale: Float = 0.96f,
+    val borderWidth: Float = 0.5f,
+    val pressScale: Float = 1.04f,
+    /** 玻璃亮度 -0.5..0.5，0 为原样 */
+    val brightness: Float = 0f,
     /** 滚动时是否降低 backdrop 刷新频率（省电） */
     val throttleWhileScrolling: Boolean = true
 ) {
@@ -48,13 +56,17 @@ data class GlassConfig(
     fun sanitized(): GlassConfig = copy(
         blurRadius = blurRadius.coerceIn(0f, 60f),
         refractionHeight = refractionHeight.coerceIn(0f, 80f),
-        refractionAmount = refractionAmount.coerceIn(0f, 1f),
+        refractionAmount = refractionAmount.coerceIn(0f, 96f),
+        saturation = saturation.coerceIn(0f, 2.5f),
         tintAlpha = tintAlpha.coerceIn(0f, 1f),
         highlightIntensity = highlightIntensity.coerceIn(0f, 2f),
-        shadowRadius = shadowRadius.coerceIn(0f, 48f),
+        shadowRadius = shadowRadius.coerceIn(0f, 64f),
+        innerShadowRadius = innerShadowRadius.coerceIn(0f, 64f),
+        innerShadowAlpha = innerShadowAlpha.coerceIn(0f, 1f),
         cornerRadius = cornerRadius.coerceIn(0f, 64f),
         borderWidth = borderWidth.coerceIn(0f, 6f),
-        pressScale = pressScale.coerceIn(0.8f, 1f)
+        pressScale = pressScale.coerceIn(1f, 1.2f),
+        brightness = brightness.coerceIn(-0.5f, 0.5f)
     )
 
     companion object {
@@ -67,19 +79,26 @@ data class GlassConfig(
         fun fromJson(json: String, fallback: GlassConfig = Default): GlassConfig {
             val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
                 ?: return fallback
+            // 旧版迁移：refractionAmount 曾是 0..1 强度（实际几乎无折射），
+            // 按 ×64 换算成 dp；pressScale 曾是 <1 的收缩倍率，镜像成放大倍率。
+            val rawAmount = root.floatOr("refractionAmount", fallback.refractionAmount)
+            val rawPress = root.floatOr("pressScale", fallback.pressScale)
             return GlassConfig(
                 blurRadius = root.floatOr("blurRadius", fallback.blurRadius),
                 refractionHeight = root.floatOr("refractionHeight", fallback.refractionHeight),
-                refractionAmount = root.floatOr("refractionAmount", fallback.refractionAmount),
+                refractionAmount = if (rawAmount in 0f..1f) rawAmount * 64f else rawAmount,
+                saturation = root.floatOr("saturation", fallback.saturation),
                 chromaticAberration = root.boolOr("chromaticAberration", fallback.chromaticAberration),
                 depthEffect = root.boolOr("depthEffect", fallback.depthEffect),
                 tintColor = root.longOr("tintColor", fallback.tintColor),
                 tintAlpha = root.floatOr("tintAlpha", fallback.tintAlpha),
                 highlightIntensity = root.floatOr("highlightIntensity", fallback.highlightIntensity),
                 shadowRadius = root.floatOr("shadowRadius", fallback.shadowRadius),
+                innerShadowRadius = root.floatOr("innerShadowRadius", fallback.innerShadowRadius),
+                innerShadowAlpha = root.floatOr("innerShadowAlpha", fallback.innerShadowAlpha),
                 cornerRadius = root.floatOr("cornerRadius", fallback.cornerRadius),
                 borderWidth = root.floatOr("borderWidth", fallback.borderWidth),
-                pressScale = root.floatOr("pressScale", fallback.pressScale),
+                pressScale = if (rawPress < 1f) 2f - rawPress else rawPress,
                 throttleWhileScrolling = root.boolOr("throttleWhileScrolling", fallback.throttleWhileScrolling)
             ).sanitized()
         }
@@ -94,12 +113,15 @@ data class GlassConfig(
             root.addProperty("blurRadius", c.blurRadius)
             root.addProperty("refractionHeight", c.refractionHeight)
             root.addProperty("refractionAmount", c.refractionAmount)
+            root.addProperty("saturation", c.saturation)
             root.addProperty("chromaticAberration", c.chromaticAberration)
             root.addProperty("depthEffect", c.depthEffect)
             root.addProperty("tintColor", c.tintColor)
             root.addProperty("tintAlpha", c.tintAlpha)
             root.addProperty("highlightIntensity", c.highlightIntensity)
             root.addProperty("shadowRadius", c.shadowRadius)
+            root.addProperty("innerShadowRadius", c.innerShadowRadius)
+            root.addProperty("innerShadowAlpha", c.innerShadowAlpha)
             root.addProperty("cornerRadius", c.cornerRadius)
             root.addProperty("borderWidth", c.borderWidth)
             root.addProperty("pressScale", c.pressScale)

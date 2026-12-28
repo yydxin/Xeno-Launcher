@@ -34,7 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.movtery.zalithlauncher.ui.glass.GlassButton as Button
-import androidx.compose.material3.Checkbox
+import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import com.movtery.zalithlauncher.ui.glass.GlassFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface

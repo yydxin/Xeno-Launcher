@@ -37,6 +37,7 @@
     <string name="generic_setting">Settings</string>
     <string name="generic_expand">Expand</string>
     <string name="generic_collapse">Collapse</string>
+    <string name="generic_home">Home</string>
     <string name="generic_main_menu">Main Menu</string>
     <string name="generic_download">Download</string>
     <string name="generic_done">Done</string>
@@ -2339,6 +2340,11 @@
     <string name="settings_launcher_full_screen_title">Fullscreen Mode</string>
     <!-- Description of the fullscreen setting in Launcher settings -->
     <string name="settings_launcher_full_screen_summary">Make the launcher pages fullscreen, ignoring safe areas like notches and punch-holes</string>
+    <string name="settings_launcher_show_home_title_title">Home Title</string>
+    <string name="settings_launcher_show_home_title_summary">Show the launcher name in the top bar on the home screen; turning this off only hides the home title, titles on other pages stay</string>
+    <string name="settings_launcher_title_position_title">Title Position</string>
+    <string name="settings_launcher_title_position_start">Left (ZL2 style)</string>
+    <string name="settings_launcher_title_position_center">Center</string>
     <!-- Title of the animation speed slider in Launcher settings -->
     <string name="settings_launcher_animate_speed_title">Animation Speed</string>
     <!-- Description of the animation speed setting in Launcher settings -->

@@ -76,28 +76,32 @@ data class GlassPreset(
 const val GLASS_PRESET_SCHEMA_VERSION = 1
 
 object GlassPresets {
-    /** 内置预设 */
+    /** 内置预设（1.0.15 按官方 catalog 配方重置；折射量为 dp） */
     val builtIn: List<GlassPreset> = listOf(
+        GlassPreset("builtin-official", "官方配方", true, GlassConfig()),
         GlassPreset("builtin-clear", "清透", true, GlassConfig(
-            blurRadius = 12f, refractionHeight = 20f, refractionAmount = 0.35f,
-            chromaticAberration = false, depthEffect = true,
-            tintAlpha = 0.12f, highlightIntensity = 1.0f, shadowRadius = 10f
+            blurRadius = 4f, refractionHeight = 20f, refractionAmount = 24f,
+            saturation = 1.5f, chromaticAberration = false, depthEffect = false,
+            tintAlpha = 0.15f, highlightIntensity = 1.0f, shadowRadius = 16f,
+            innerShadowRadius = 12f, innerShadowAlpha = 0.25f
         )),
         GlassPreset("builtin-frost", "磨砂", true, GlassConfig(
-            blurRadius = 30f, refractionHeight = 0f, refractionAmount = 0f,
-            chromaticAberration = false, depthEffect = false,
-            tintAlpha = 0.32f, highlightIntensity = 0.3f, shadowRadius = 8f
+            blurRadius = 24f, refractionHeight = 0f, refractionAmount = 0f,
+            saturation = 1.2f, chromaticAberration = false, depthEffect = false,
+            tintAlpha = 0.4f, highlightIntensity = 0.4f, shadowRadius = 12f,
+            innerShadowRadius = 8f, innerShadowAlpha = 0.2f
         )),
         GlassPreset("builtin-refract", "强折射", true, GlassConfig(
-            blurRadius = 10f, refractionHeight = 40f, refractionAmount = 0.9f,
-            chromaticAberration = true, depthEffect = true,
-            tintAlpha = 0.08f, highlightIntensity = 1.4f, shadowRadius = 18f
+            blurRadius = 6f, refractionHeight = 36f, refractionAmount = 56f,
+            saturation = 1.6f, chromaticAberration = true, depthEffect = true,
+            tintAlpha = 0.12f, highlightIntensity = 1f, shadowRadius = 24f,
+            innerShadowRadius = 20f, innerShadowAlpha = 0.45f
         )),
         GlassPreset("builtin-minimal", "极简", true, GlassConfig(
-            blurRadius = 8f, refractionHeight = 0f, refractionAmount = 0f,
-            chromaticAberration = false, depthEffect = false,
-            tintAlpha = 0.06f, highlightIntensity = 0.2f, shadowRadius = 0f,
-            borderWidth = 0f
+            blurRadius = 6f, refractionHeight = 12f, refractionAmount = 16f,
+            saturation = 1.3f, chromaticAberration = false, depthEffect = false,
+            tintAlpha = 0.1f, highlightIntensity = 0.3f, shadowRadius = 0f,
+            innerShadowRadius = 0f, innerShadowAlpha = 0f, borderWidth = 0f
         ))
     )
 

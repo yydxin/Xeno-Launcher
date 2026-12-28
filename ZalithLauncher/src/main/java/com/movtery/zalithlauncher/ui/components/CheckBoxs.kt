@@ -20,7 +20,7 @@ package com.movtery.zalithlauncher.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Checkbox
+import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import androidx.compose.material3.CheckboxColors
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LocalContentColor

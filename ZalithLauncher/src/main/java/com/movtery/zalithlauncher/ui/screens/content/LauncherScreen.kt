@@ -274,6 +274,9 @@ private fun ContentMenu(
     val gridState = rememberCardGridState()
 
     CompositionLocalProvider(
+        com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled provides
+            (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+                com.movtery.zalithlauncher.setting.AllSettings.glassScopeLauncher.state),
         LocalHomeCardLauncher provides onLaunchGame,
         LocalHomeCardVersionSettings provides onOpenVersionSettings,
         LocalServerCardQuickPlay provides onQuickPlayServer

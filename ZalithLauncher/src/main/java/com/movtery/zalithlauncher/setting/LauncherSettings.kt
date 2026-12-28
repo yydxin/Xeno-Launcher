@@ -27,6 +27,7 @@ import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
 import com.movtery.zalithlauncher.setting.enums.MirrorSourceType
+import com.movtery.zalithlauncher.setting.enums.TitlePosition
 import com.movtery.zalithlauncher.ui.theme.ColorThemeType
 
 object LauncherSettings : SettingsRegistry() {
@@ -69,6 +70,17 @@ object LauncherSettings : SettingsRegistry() {
      * 持续型节日彩蛋效果
      */
     val launcherFestivalEffects = boolSetting("launcherFestivalEffects", true)
+
+    /**
+     * 首页顶栏标题（启动器名）是否显示；关闭只隐藏首页标题，
+     * 设置/下载等子页面的标题不受影响
+     */
+    val showHomeTitle = boolSetting("showHomeTitle", true)
+
+    /**
+     * 顶栏标题位置（靠左与 ZL2 一致 / 居中），所有页面共用
+     */
+    val titlePosition = enumSetting("titlePosition", TitlePosition.START)
 
     /**
      * 启用页面切换动画

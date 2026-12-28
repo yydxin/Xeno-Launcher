@@ -81,6 +81,7 @@ import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
 import com.movtery.zalithlauncher.setting.enums.MirrorSourceType
+import com.movtery.zalithlauncher.setting.enums.TitlePosition
 import com.movtery.zalithlauncher.setting.enums.applyLanguage
 import com.movtery.zalithlauncher.setting.unit.floatRange
 import com.movtery.zalithlauncher.ui.androidText
@@ -228,10 +229,32 @@ fun LauncherSettingsScreen(
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
+                        position = CardPosition.Middle,
                         unit = LauncherSettings.launcherFullScreen,
                         title = stringResource(R.string.settings_launcher_full_screen_title),
                         summary = stringResource(R.string.settings_launcher_full_screen_summary)
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = LauncherSettings.showHomeTitle,
+                        title = stringResource(R.string.settings_launcher_show_home_title_title),
+                        summary = stringResource(R.string.settings_launcher_show_home_title_summary)
+                    )
+
+                    ListSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom,
+                        unit = LauncherSettings.titlePosition,
+                        items = TitlePosition.entries,
+                        title = stringResource(R.string.settings_launcher_title_position_title),
+                        getItemText = { position ->
+                            when (position) {
+                                TitlePosition.START -> stringResource(R.string.settings_launcher_title_position_start)
+                                TitlePosition.CENTER -> stringResource(R.string.settings_launcher_title_position_center)
+                            }
+                        }
                     )
                 }
             }

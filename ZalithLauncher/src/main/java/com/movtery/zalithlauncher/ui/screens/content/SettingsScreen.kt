@@ -36,7 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassNavigationRailItem as NavigationRailItem
 import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.glass.glassScopeSurface
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingTab
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +91,7 @@ fun SettingsScreen(
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     // 玻璃调试工坊入口仅在液态玻璃主题下显示，默认主题隐藏
-    val glassStudioVisible = AllSettings.glassTheme.state == GlassTheme.LIQUID_GLASS
+    val glassStudioVisible = false // 工坊已搬进外观页
     LaunchedEffect(glassStudioVisible) {
         // 正停留在工坊页时切回默认主题：自动回到外观页，避免卡在已隐藏入口的页面
         if (!glassStudioVisible &&
@@ -103,7 +106,52 @@ fun SettingsScreen(
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { isVisible ->
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        val floatingSideBar = AllSettings.glassFloatingSideBar.state
+        if (floatingSideBar) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                val visibleItems = settingItems.filter {
+                    it.key !is NormalNavKey.Settings.GlassStudio || glassStudioVisible
+                }
+                LiquidFloatingTabRow(
+                    tabs = visibleItems.map { item ->
+                        LiquidFloatingTab(
+                            iconRes = when (item.key) {
+                                NormalNavKey.Settings.Renderer -> R.drawable.ic_video_settings
+                                NormalNavKey.Settings.Appearance -> R.drawable.ic_video_settings
+                                NormalNavKey.Settings.GlassStudio -> R.drawable.ic_video_settings
+                                NormalNavKey.Settings.Game -> R.drawable.ic_rocket_launch_filled
+                                NormalNavKey.Settings.Control -> R.drawable.ic_videogame_asset_outlined
+                                NormalNavKey.Settings.Gamepad -> R.drawable.ic_sports_esports_outlined
+                                NormalNavKey.Settings.Launcher -> R.drawable.ic_setting_launcher
+                                NormalNavKey.Settings.JavaManager -> R.drawable.ic_java
+                                NormalNavKey.Settings.ControlManager -> R.drawable.ic_videogame_asset_outlined
+                                else -> R.drawable.ic_info_outlined
+                            },
+                            labelRes = item.textRes
+                        )
+                    },
+                    selectedIndex = visibleItems.indexOfFirst {
+                        it.key == backStackViewModel.settingsScreen.currentKey
+                    },
+                    onSelect = { index -> key.backStack.navigateOnce(visibleItems[index].key) }
+                )
+                key("settings-nav") {
+                NavigationUI(
+                    key = key,
+                    mainScreenKey = backStackViewModel.mainScreen.currentKey,
+                    settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
+                    onCurrentKeyChange = { newKey ->
+                        backStackViewModel.settingsScreen.currentKey = newKey
+                    },
+                    openLicenseScreen = openLicenseScreen,
+                    openLogScreen = openLogScreen,
+                    eventViewModel = eventViewModel,
+                    submitError = submitError,
+                    modifier = Modifier.fillMaxSize()
+                )
+                }
+            }
+        } else Row(modifier = Modifier.fillMaxSize()) {
             TabMenu(
                 modifier = Modifier.fillMaxHeight(),
                 isVisible = isVisible,
@@ -113,6 +161,7 @@ fun SettingsScreen(
                     key.backStack.navigateOnce(settingKey)
                 }
             )
+            key("settings-nav") {
             NavigationUI(
                 key = key,
                 mainScreenKey = backStackViewModel.mainScreen.currentKey,
@@ -126,6 +175,7 @@ fun SettingsScreen(
                 submitError = submitError,
                 modifier = Modifier.fillMaxHeight()
             )
+            }
         }
     }
 }
@@ -158,7 +208,8 @@ private fun TabMenu(
         modifier = modifier
             .glassScopeSurface(
                 enabled = com.movtery.zalithlauncher.setting.AllSettings.glassScopeSideBar.state,
-                shape = MaterialTheme.shapes.large
+                shape = MaterialTheme.shapes.large,
+                scope = com.movtery.zalithlauncher.ui.glass.GlassScope.SideBar
             )
             .fadeEdge(scrollState)
             .width(IntrinsicSize.Min)
@@ -262,18 +313,30 @@ private fun NavigationUI(
                     GameSettingsScreen(key, settingsScreenKey, mainScreenKey, eventViewModel)
                 }
                 entry<NormalNavKey.Settings.Control> {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled provides
+                            (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+                                com.movtery.zalithlauncher.setting.AllSettings.glassScopeControl.state)
+                    ) {
                     ControlSettingsScreen(key, settingsScreenKey, mainScreenKey, eventViewModel, submitError)
+                    }
                 }
                 entry<NormalNavKey.Settings.Gamepad> {
                     GamepadSettingsScreen(key, settingsScreenKey, mainScreenKey, eventViewModel)
                 }
                 entry<NormalNavKey.Settings.Launcher> {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled provides
+                            (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+                                com.movtery.zalithlauncher.setting.AllSettings.glassScopeLauncherSettings.state)
+                    ) {
                     LauncherSettingsScreen(
                         key = key,
                         settingsScreenKey = settingsScreenKey,
                         mainScreenKey = mainScreenKey,
                         submitError = submitError,
                     )
+                    }
                 }
                 entry<NormalNavKey.Settings.JavaManager> {
                     JavaManageScreen(key, settingsScreenKey, mainScreenKey, eventViewModel, submitError)
@@ -282,6 +345,11 @@ private fun NavigationUI(
                     ControlManageScreen(key, settingsScreenKey, mainScreenKey, eventViewModel, submitError)
                 }
                 entry<NormalNavKey.Settings.AboutInfo> {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled provides
+                            (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+                                com.movtery.zalithlauncher.setting.AllSettings.glassScopeAbout.state)
+                    ) {
                     AboutInfoScreen(
                         key = key,
                         settingsScreenKey = settingsScreenKey,
@@ -297,6 +365,7 @@ private fun NavigationUI(
                             eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
                         }
                     )
+                    }
                 }
             }
         )

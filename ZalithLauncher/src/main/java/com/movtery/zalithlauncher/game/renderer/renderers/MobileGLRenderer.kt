@@ -81,27 +81,39 @@ object MobileGLRenderer : ConfigurableRenderer {
         val sfpew = (config.jsonFields["mobileglSfpew"] as? ConfigScalar.IntValue)?.value == 1
         val dir = File(PathManager.DIR_FILES_PRIVATE, "mobilegl").apply { mkdirs() }
         val conf = File(dir, "runtime.conf")
-        val updated = MobileGLUpdate.updatedLibrary()
+        val updated = MobileGLUpdate.updatedLibraries()
         val lines = mutableListOf(
             "RENDERER_MODE=${if (sfpew) "sfpew" else "direct"}",
             "MOBILEGL_BACKEND_TYPE=$backend",
             "MOBILEGL_ESPRYT_USE_ANGLE=${if (config.environment["MOBILEGL_ESPRYT_USE_ANGLE"] == "1") "1" else "0"}"
         )
-        if (sfpew) lines += "SFPEW_EGL=libMobileGL.so"
+        if (sfpew) {
+            // SFPEW backend is the (possibly updated) MobileGL core; the
+            // updated libSfpew_real.so sits beside it in the update dir
+            lines += "SFPEW_EGL=${updated?.core?.absolutePath ?: "libMobileGL.so"}"
+        }
         if (updated != null) {
-            // Updated library downloaded from the official plugin release;
-            // the proxy verifies the pinned SHA-256 and, with fallback
-            // allowed, falls back to the bundled library on any failure.
-            lines += "RENDERER_SO=${updated.file.absolutePath}"
-            lines += "RENDERER_SHA256=${updated.sha256}"
+            // Updated library group (core + SFPEW + IPC server) downloaded
+            // from the official plugin release; the proxy verifies the
+            // pinned core SHA-256 and, with fallback allowed, falls back
+            // to the bundled group on any failure. The server stub is
+            // pointed to explicitly and also sits beside the core.
+            lines += "RENDERER_SO=${updated.core.absolutePath}"
+            lines += "RENDERER_SHA256=${updated.coreSha256}"
             lines += "RENDERER_ALLOW_FALLBACK=1"
+            lines += "MOBILEGL_IPC_SERVER_PATH=${updated.server.absolutePath}"
         }
         runCatching { conf.writeText(lines.joinToString("\n") + "\n") }
             .onFailure { Logger.warning(TAG, "Failed to write MobileGL runtime.conf", it) }
+        val extra = mutableMapOf<String, String>()
+        if (sfpew) extra["SFPEW_EGL"] = updated?.core?.absolutePath ?: "libMobileGL.so"
+        if (updated != null) {
+            extra["MOBILEGL_IPC_SERVER_PATH"] = updated.server.absolutePath
+        }
         return config.environment + mapOf(
             "MOBILEGL_BACKEND_TYPE" to backend,
             "MOBILEGL_CONFIG_FILE" to conf.absolutePath
-        ) + if (sfpew) mapOf("SFPEW_EGL" to "libMobileGL.so") else emptyMap()
+        ) + extra
     }
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }

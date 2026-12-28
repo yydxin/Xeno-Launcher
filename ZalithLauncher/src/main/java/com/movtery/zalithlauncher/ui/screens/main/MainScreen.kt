@@ -53,6 +53,12 @@ import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface
 import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.glass.glassScopeSurface
 import com.movtery.zalithlauncher.ui.glass.LocalInsideGlassBar
+import com.movtery.zalithlauncher.ui.glass.isGlassActive
+import com.movtery.zalithlauncher.ui.glass.GlassScope
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingIconButton
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingTitle
+import com.movtery.zalithlauncher.ui.glass.LiquidTabBar
+import com.movtery.zalithlauncher.ui.glass.LiquidTabItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -191,7 +197,12 @@ fun MainScreen(
             TopBar(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp),
+                    .height(
+                        if (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+                            AllSettings.glassScopeTopBar.state &&
+                            AllSettings.glassFloatingTopBar.state
+                        ) 48.dp else 40.dp
+                    ),
                 mainScreenKey = mainScreenKey,
                 inLauncherScreen = inLauncherScreen,
                 taskRunning = taskRunning,
@@ -279,6 +290,30 @@ private fun <E: TitledNavKey> TopBar(
     openFileManager: () -> Unit,
     changeExpandedState: () -> Unit,
 ) {
+    // 液态玻璃模式：悬浮顶栏（中间无栏，左独立按钮+标题，右滑动液态栏）；
+    // 默认主题走下面原版顶栏，不受影响。
+    if (com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current &&
+        AllSettings.glassScopeTopBar.state &&
+        AllSettings.glassFloatingTopBar.state
+    ) {
+        FloatingTopBar(
+            mainScreenKey = mainScreenKey,
+            inLauncherScreen = inLauncherScreen,
+            taskRunning = taskRunning,
+            isTasksExpanded = isTasksExpanded,
+            modifier = modifier,
+            contentColor = contentColor,
+            onScreenBack = onScreenBack,
+            toMainScreen = toMainScreen,
+            toSettingsScreen = toSettingsScreen,
+            toDownloadScreen = toDownloadScreen,
+            toMultiplayerScreen = toMultiplayerScreen,
+            openFileManager = openFileManager,
+            changeExpandedState = changeExpandedState
+        )
+        return
+    }
+
     val festivals = LocalFestivals.current
 
     val inMultiplayerScreen = mainScreenKey is NormalNavKey.Multiplayer
@@ -291,7 +326,8 @@ private fun <E: TitledNavKey> TopBar(
     ) {
         ConstraintLayout(modifier = modifier.glassScopeSurface(
             enabled = AllSettings.glassScopeTopBar.state,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+            scope = com.movtery.zalithlauncher.ui.glass.GlassScope.TopBar
         )) {
             val (backCenter, title, endButtons) = createRefs()
 
@@ -347,6 +383,8 @@ private fun <E: TitledNavKey> TopBar(
                     }
                 }
             }
+            val titleCentered = LauncherSettings.titlePosition.state ==
+                com.movtery.zalithlauncher.setting.enums.TitlePosition.CENTER
             val parentRes = mainScreenKey?.title
             val childRes = (mainScreenKey as? BackStackNavKey<*>)?.currentKey?.title
 
@@ -354,8 +392,10 @@ private fun <E: TitledNavKey> TopBar(
                 modifier = Modifier.constrainAs(title) {
                     centerVerticallyTo(parent)
                     start.linkTo(backCenter.end, margin = 16.dp)
-                    // 1.0.4 修复：此前标题没有 end 约束，窄屏下会按固有宽度绘制并压到右侧按钮组上
+                    // 默认与 ZL2 一致：标题靠左紧跟返回/主页按钮（bias=0）；
+                    // 启动器设置里可改成居中（bias=0.5）。end 约束防窄屏压到右侧按钮组
                     end.linkTo(endButtons.start, margin = 12.dp)
+                    horizontalBias = if (titleCentered) 0.5f else 0f
                     width = Dimension.preferredWrapContent
                 },
                 targetState = parentRes to childRes
@@ -365,7 +405,10 @@ private fun <E: TitledNavKey> TopBar(
                 val maxLines = 1
 
                 if (parent == null) {
-                    if (festivals.isEmpty()) {
+                    // 首页标题开关：关闭只隐藏首页标题，子页面标题照常显示
+                    if (!LauncherSettings.showHomeTitle.state) {
+                        Spacer(Modifier.width(0.dp))
+                    } else if (festivals.isEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = BuildKeys.LAUNCHER_NAME,
@@ -420,7 +463,8 @@ private fun <E: TitledNavKey> TopBar(
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(shape = MaterialTheme.shapes.large)
+                            .glassScopeSurface(true, androidx.compose.foundation.shape.RoundedCornerShape(50), com.movtery.zalithlauncher.ui.glass.GlassScope.TopBar)
+                            .clip(shape = androidx.compose.foundation.shape.RoundedCornerShape(50))
                             .clickable { changeExpandedState() }
                             .padding(all = 8.dp)
                             .widthIn(max = 120.dp),
@@ -472,6 +516,187 @@ private fun <E: TitledNavKey> TopBar(
                     },
                 )
             }
+        }
+    }
+}
+
+/**
+ * 液态玻璃悬浮顶栏（仅液态玻璃模式）：中间整条栏去掉，
+ * 左边返回/主页是独立悬浮圆形按钮、后面跟标题胶囊，
+ * 右边是可滑动切换的悬浮液态栏（文件/联机/下载/设置）。
+ */
+@Composable
+private fun <E : TitledNavKey> FloatingTopBar(
+    mainScreenKey: E?,
+    inLauncherScreen: Boolean,
+    taskRunning: Boolean,
+    isTasksExpanded: Boolean,
+    modifier: Modifier = Modifier,
+    contentColor: Color,
+    onScreenBack: () -> Unit,
+    toMainScreen: () -> Unit,
+    toSettingsScreen: () -> Unit,
+    toDownloadScreen: () -> Unit,
+    toMultiplayerScreen: () -> Unit,
+    openFileManager: () -> Unit,
+    changeExpandedState: () -> Unit
+) {
+    val festivals = LocalFestivals.current
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val inMultiplayerScreen = mainScreenKey is NormalNavKey.Multiplayer
+    val inDownloadScreen = mainScreenKey is NestedNavKey.Download
+    val inSettingsScreen = mainScreenKey is NestedNavKey.Settings
+    val titleCentered = LauncherSettings.titlePosition.state ==
+        com.movtery.zalithlauncher.setting.enums.TitlePosition.CENTER
+    val parentRes = mainScreenKey?.title
+    val childRes = (mainScreenKey as? BackStackNavKey<*>)?.currentKey?.title
+    val showTitle = parentRes != null || LauncherSettings.showHomeTitle.state
+
+    CompositionLocalProvider(
+        LocalContentColor provides contentColor,
+        LocalInsideGlassBar provides true
+    ) {
+        Box(modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            // 左：独立悬浮按钮 + 标题胶囊
+            Row(
+                modifier = Modifier.align(Alignment.CenterStart),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AnimatedVisibility(visible = !inLauncherScreen) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiquidFloatingIconButton(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.generic_back),
+                            onClick = {
+                                if (!inLauncherScreen) {
+                                    backDispatcher?.onBackPressed() ?: onScreenBack()
+                                }
+                            }
+                        )
+                    }
+                }
+                if (showTitle && !titleCentered) {
+                    LiquidFloatingTitle {
+                        FloatingTitleText(parentRes, childRes, festivals)
+                    }
+                }
+            }
+
+            // 标题居中设置：胶囊悬浮在正中间
+            if (showTitle && titleCentered) {
+                LiquidFloatingTitle(modifier = Modifier.align(Alignment.Center)) {
+                    FloatingTitleText(parentRes, childRes, festivals)
+                }
+            }
+
+            // 右：任务指示 + 滑动液态栏
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AnimatedVisibility(
+                    visible = !(isTasksExpanded || taskRunning),
+                    enter = slideInVertically(initialOffsetY = { -50 }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { -50 }) + fadeOut()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(shape = MaterialTheme.shapes.large)
+                            .clickable { changeExpandedState() }
+                            .padding(all = 8.dp)
+                            .widthIn(max = 120.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.weight(1f, fill = false))
+                        Icon(
+                            modifier = Modifier.size(22.dp),
+                            painter = painterResource(R.drawable.ic_assignment_filled),
+                            contentDescription = stringResource(R.string.main_task_menu)
+                        )
+                    }
+                }
+
+                LiquidTabBar(
+                    items = listOf(
+                        LiquidTabItem(
+                            painterResource(R.drawable.ic_home_filled),
+                            stringResource(R.string.generic_home)
+                        ),
+                        LiquidTabItem(
+                            painterResource(R.drawable.ic_folder_filled),
+                            stringResource(R.string.fm_activity_name)
+                        ),
+                        LiquidTabItem(
+                            painterResource(R.drawable.ic_group_filled),
+                            stringResource(R.string.terracotta)
+                        ),
+                        LiquidTabItem(
+                            painterResource(R.drawable.ic_download_2_filled),
+                            stringResource(R.string.generic_download)
+                        ),
+                        LiquidTabItem(
+                            painterResource(R.drawable.ic_settings_filled),
+                            stringResource(R.string.generic_setting)
+                        )
+                    ),
+                    selectedIndex = when {
+                        inLauncherScreen -> 0
+                        inMultiplayerScreen -> 2
+                        inDownloadScreen -> 3
+                        inSettingsScreen -> 4
+                        else -> -1
+                    },
+                    onSelect = { index ->
+                        when (index) {
+                            0 -> if (!inLauncherScreen) toMainScreen()
+                            1 -> openFileManager()
+                            2 -> if (!inMultiplayerScreen) toMultiplayerScreen()
+                            3 -> if (!inDownloadScreen) toDownloadScreen()
+                            4 -> if (!inSettingsScreen) toSettingsScreen()
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingTitleText(
+    parentRes: com.movtery.zalithlauncher.ui.AndroidStringText?,
+    childRes: com.movtery.zalithlauncher.ui.AndroidStringText?,
+    festivals: List<com.movtery.zalithlauncher.utils.festival.Festival>
+) {
+    val style = MaterialTheme.typography.titleMedium
+    Crossfade(targetState = parentRes to childRes) { (parent, child) ->
+        if (parent == null) {
+            if (festivals.isEmpty()) {
+                Text(
+                    text = BuildKeys.LAUNCHER_NAME,
+                    style = style,
+                    softWrap = false,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                FestivalTitleText(festivals = festivals, style = style, maxLines = 1)
+            }
+        } else {
+            val titleText = if (child != null) {
+                androidText(parent, androidText(" - "), child)
+            } else {
+                parent
+            }
+            AndroidStringText(
+                text = titleText,
+                style = style,
+                softWrap = false,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -719,14 +944,16 @@ private fun TaskMenu(
         ) + fadeOut(),
         visible = show
     ) {
+        val taskGlass = isGlassActive(GlassScope.Cards)
         BackgroundCard(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(all = 6.dp),
+                .padding(all = 6.dp)
+                .glassScopeSurface(taskGlass, MaterialTheme.shapes.extraLarge, GlassScope.Cards),
             influencedByBackground = false,
             shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(
-                containerColor = backgroundColor(),
+                containerColor = if (taskGlass) Color.Transparent else backgroundColor(),
                 contentColor = onBackgroundColor()
             ),
             elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
@@ -799,10 +1026,11 @@ private fun TaskItem(
     contentColor: Color = onCardColor(),
     onCancelClick: () -> Unit = {}
 ) {
+    val itemGlass = isGlassActive(GlassScope.Buttons)
     Surface(
-        modifier = modifier,
+        modifier = modifier.glassScopeSurface(itemGlass, shape, GlassScope.Buttons),
         shape = shape,
-        color = color,
+        color = if (itemGlass) Color.Transparent else color,
         contentColor = contentColor,
     ) {
         Row(

@@ -53,7 +53,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import com.movtery.zalithlauncher.ui.glass.GlassRadioButton as RadioButton
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface

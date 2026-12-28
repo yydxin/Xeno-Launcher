@@ -171,6 +171,26 @@ object MusicPlayerController {
     var islandLyricsEnabled by mutableStateOf(true)
         private set
 
+    /** 游戏内音乐悬浮窗（灵动岛胶囊）大小倍率，1.0=原大小（播放器设置里可调，持久化） */
+    var islandScale by mutableStateOf(1f)
+        private set
+
+    /** 播放器窗口大小倍率，1.0=原大小 95%×92%（播放器设置里可调，持久化） */
+    var overlayScale by mutableStateOf(1f)
+        private set
+
+    /** 长按拖动音乐悬浮窗开关（播放器设置里可关，持久化） */
+    var islandDragEnabled by mutableStateOf(true)
+        private set
+
+    /** 悬浮窗相对顶部居中的偏移（dp），拖动后持久化，下次进游戏还在原位 */
+    var islandOffsetX by mutableStateOf(0f)
+        private set
+    var islandOffsetY by mutableStateOf(0f)
+        private set
+
+    private var uiPrefsLoaded = false
+
     /** 连续失败跳过计数，防止整张歌单都播不了时无限跳 */
     private var consecutiveFailures = 0
 
@@ -227,6 +247,41 @@ object MusicPlayerController {
             default
         }
 
+    private fun SharedPreferences.safeFloat(key: String, default: Float): Float =
+        try {
+            getFloat(key, default)
+        } catch (e: ClassCastException) {
+            runCatching { edit().remove(key).apply() }
+            default
+        }
+
+    /**
+     * 只读悬浮窗相关的界面设置（灵动岛开关/大小、播放器窗口大小）。
+     * 悬浮窗可能在播放器完整 init 之前就先组合出来，所以单独提供轻量加载，
+     * 不启动音源/播放服务；init() 里也会同步同一份值。
+     */
+    fun loadUiPrefs(context: Context) {
+        if (uiPrefsLoaded) return
+        uiPrefsLoaded = true
+        runCatching {
+            val prefs = context.applicationContext
+                .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            islandEnabled = prefs.safeBoolean("island_enabled", true)
+            islandLyricsEnabled = prefs.safeBoolean("island_lyrics", true)
+            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
+            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
+            islandDragEnabled = prefs.safeBoolean("island_drag", true)
+            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
+            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
+            uiPrefsLoaded = true
+            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
+            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
+            islandDragEnabled = prefs.safeBoolean("island_drag", true)
+            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
+            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
+        }
+    }
+
     /**
      * 初始化客户端：音源/设置在本进程，播放命令发往 :music 服务。
      * 任何异常只记日志+提示并回滚，绝不穿透崩掉整个游戏进程。
@@ -279,6 +334,12 @@ object MusicPlayerController {
             } ?: MusicPlayMode.SEQUENCE
             islandEnabled = prefs.safeBoolean("island_enabled", true)
             islandLyricsEnabled = prefs.safeBoolean("island_lyrics", true)
+            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
+            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
+            islandDragEnabled = prefs.safeBoolean("island_drag", true)
+            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
+            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
+            uiPrefsLoaded = true
 
             val playbackClient = MusicPlaybackClient(
                 context = appContext,
@@ -558,6 +619,54 @@ object MusicPlayerController {
         context.applicationContext
             .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
             .edit().putBoolean("island_lyrics", enabled).apply()
+    }
+
+    /** 调整游戏内音乐悬浮窗（灵动岛胶囊）大小，立即生效并持久化 */
+    fun setIslandScale(context: Context, scale: Float) {
+        val clamped = scale.coerceIn(0.2f, 1f)
+        islandScale = clamped
+        context.applicationContext
+            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            .edit().putFloat("island_scale", clamped).apply()
+    }
+
+    fun setIslandDragEnabled(context: Context, enabled: Boolean) {
+        islandDragEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            .edit().putBoolean("island_drag", enabled).apply()
+    }
+
+    /** 拖动中实时移动悬浮窗（dp），钳制在屏幕大致范围内不让它拖丢 */
+    fun moveIslandBy(dxDp: Float, dyDp: Float) {
+        islandOffsetX = (islandOffsetX + dxDp).coerceIn(-400f, 400f)
+        islandOffsetY = (islandOffsetY + dyDp).coerceIn(-10f, 340f)
+    }
+
+    /** 松手后保存悬浮窗位置 */
+    fun saveIslandOffset(context: Context) {
+        context.applicationContext
+            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            .edit()
+            .putFloat("island_offset_x", islandOffsetX)
+            .putFloat("island_offset_y", islandOffsetY)
+            .apply()
+    }
+
+    /** 把悬浮窗放回顶部居中 */
+    fun resetIslandOffset(context: Context) {
+        islandOffsetX = 0f
+        islandOffsetY = 0f
+        saveIslandOffset(context)
+    }
+
+    /** 调整播放器窗口大小，立即生效并持久化 */
+    fun setOverlayScale(context: Context, scale: Float) {
+        val clamped = scale.coerceIn(0.6f, 1f)
+        overlayScale = clamped
+        context.applicationContext
+            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
+            .edit().putFloat("overlay_scale", clamped).apply()
     }
 
     /** 用一列歌曲替换队列并从 [index] 开始播放 */

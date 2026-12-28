@@ -42,7 +42,7 @@ import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassNavigationDrawerItem as NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.RadioButton
+import com.movtery.zalithlauncher.ui.glass.GlassRadioButton as RadioButton
 import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

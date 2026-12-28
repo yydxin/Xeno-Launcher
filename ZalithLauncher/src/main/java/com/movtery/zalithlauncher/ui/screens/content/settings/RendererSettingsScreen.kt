@@ -61,8 +61,6 @@ import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.config.RendererConfigChanges
 import com.movtery.zalithlauncher.game.renderer.loadRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLUpdate
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.path.URL_CLOUD_DRIVE_DRIVER_PLUGINS
@@ -213,63 +211,6 @@ fun RendererSettingsScreen(
                             }
                         }
                     )
-
-                    // MobileGL：版本显示 + 应用内检查更新（官方发布库，校验后优先加载，失败回退内置）
-                    if (currentRendererId == MobileGLRenderer.getUniqueIdentifier()) {
-                        var mglVersion by remember { mutableStateOf(MobileGLUpdate.currentVersion()) }
-                        var mglUpdated by remember { mutableStateOf(MobileGLUpdate.isUpdated()) }
-                        var mglChecking by remember { mutableStateOf(false) }
-                        var mglResult by remember { mutableStateOf<MobileGLUpdate.Result?>(null) }
-                        val mglScope = rememberCoroutineScope()
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.xzlc_mgl_version_title) + ": " + mglVersion +
-                                    " (" + stringResource(
-                                        if (mglUpdated) R.string.xzlc_mgl_from_update else R.string.xzlc_mgl_bundled
-                                    ) + ")",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Button(
-                                enabled = !mglChecking,
-                                onClick = {
-                                    mglChecking = true
-                                    mglResult = null
-                                    mglScope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            MobileGLUpdate.checkAndUpdate()
-                                        }
-                                        mglChecking = false
-                                        mglVersion = MobileGLUpdate.currentVersion()
-                                        mglUpdated = MobileGLUpdate.isUpdated()
-                                        mglResult = result
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (mglChecking) R.string.xzlc_mgl_checking
-                                        else R.string.xzlc_mgl_check_update
-                                    )
-                                )
-                            }
-                            mglResult?.let { result ->
-                                Text(
-                                    text = when (result) {
-                                        is MobileGLUpdate.Result.Updated ->
-                                            stringResource(R.string.xzlc_mgl_updated, result.version)
-                                        is MobileGLUpdate.Result.AlreadyLatest ->
-                                            stringResource(R.string.xzlc_mgl_latest, result.version)
-                                        is MobileGLUpdate.Result.Failed ->
-                                            stringResource(R.string.xzlc_mgl_update_failed, result.message)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
 
                     if (showConfigDialog && configurableRenderer != null) {
                         RendererConfigDialog(

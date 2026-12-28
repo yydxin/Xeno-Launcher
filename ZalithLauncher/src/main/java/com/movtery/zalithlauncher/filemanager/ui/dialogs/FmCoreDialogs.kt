@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import com.movtery.zalithlauncher.ui.glass.GlassButton as Button
-import androidx.compose.material3.Checkbox
+import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import com.movtery.zalithlauncher.ui.glass.GlassFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme

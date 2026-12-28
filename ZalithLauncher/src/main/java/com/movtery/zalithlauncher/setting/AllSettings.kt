@@ -89,6 +89,33 @@ object AllSettings : SettingsRegistry() {
      */
     val glassConfigJson = stringSetting("glassConfigJson", "")
 
+    /** 液态玻璃组件：开启后按钮/开关/滑杆/复选/单选换成苹果风液态组件（颜色跟随颜色主题） */
+    val glassLiquidComponents = boolSetting("glassLiquidComponents", false)
+
+    /** 悬浮顶栏：液态玻璃模式下顶栏改悬浮式（左独立返回+标题，右五键滑动液态栏）；关掉变回原顶栏 */
+    val glassFloatingTopBar = boolSetting("glassFloatingTopBar", true)
+
+    /** 玻璃样式：0=样式一苹果原味 1=样式二清透 2=样式三厚玻璃（按钮/拖动条/悬浮栏质感） */
+    val glassStyle = intSetting("glassStyle", 0)
+
+    /** 悬浮侧栏：液态玻璃模式下设置/下载左侧竖栏移到顶栏下方横向悬浮栏；关掉变回左侧竖栏 */
+    val glassFloatingSideBar = boolSetting("glassFloatingSideBar", true)
+
+    /** 悬浮栏样式：开=ALH 式厚磨砂大胶囊（图标上字下），关=紧凑横排 */
+    val glassNavStyleAlh = boolSetting("glassNavStyleAlh", true)
+    val glassNavSmallCapsule = boolSetting("glassNavSmallCapsule", false)
+    /** 关于界面液态玻璃独立开关 */
+    val glassScopeAbout = boolSetting("glassScopeAbout", true)
+    /** 启动器界面（主页）液态玻璃独立开关 */
+    val glassScopeLauncher = boolSetting("glassScopeLauncher", true)
+    val glassScopeControl = boolSetting("glassScopeControl", true)
+    val glassScopeLauncherSettings = boolSetting("glassScopeLauncherSettings", true)
+    /** 悬浮导航栏平时无字、按住放大显示字 */
+    val glassNavLabelsOnPress = boolSetting("glassNavLabelsOnPress", false)
+
+    /** 页面切换动画样式（默认/液态玻璃通用） */
+    val animationStyle = enumSetting("animationStyle", com.movtery.zalithlauncher.setting.enums.AnimationStyle.FADE)
+
     /** 玻璃应用到卡片 */
     val glassScopeCards = boolSetting("glassScopeCards", true)
 

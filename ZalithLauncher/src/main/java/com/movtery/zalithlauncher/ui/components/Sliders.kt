@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.movtery.zalithlauncher.ui.glass.GlassSlider as Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface

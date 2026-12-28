@@ -67,6 +67,60 @@ fun installNativeGlass(dialog: AlertDialog) {
             }
         }
     }
-    content.addView(backing, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    // 背景层不能 MATCH_PARENT：会把原生弹窗窗口撑满屏。先 0 尺寸，
+    // 等弹窗内容量好尺寸再贴合内容大小。
+    content.addView(backing, 0, FrameLayout.LayoutParams(0, 0))
+    content.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+        val w = right - left
+        val h = bottom - top
+        if (w > 0 && h > 0 && (backing.width != w || backing.height != h)) {
+            backing.layoutParams = FrameLayout.LayoutParams(w, h)
+        }
+    }
     dialog.window?.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+    styleNativeDialogButtons(dialog)
+}
+
+/** 原生弹窗按钮改苹果式胶囊：确认=主题按钮色，其余中性玻璃色。 */
+private fun styleNativeDialogButtons(dialog: AlertDialog) {
+    val context = dialog.context
+    val density = context.resources.displayMetrics.density
+    fun color(attr: Int, fallback: Int): Int = try {
+        com.google.android.material.color.MaterialColors.getColor(context, attr, fallback)
+    } catch (_: Exception) { fallback }
+    val primaryContainer = color(
+        com.google.android.material.R.attr.colorPrimaryContainer, AndroidColor.LTGRAY
+    )
+    val onPrimaryContainer = color(
+        com.google.android.material.R.attr.colorOnPrimaryContainer, AndroidColor.BLACK
+    )
+    val surfaceVariant = color(
+        com.google.android.material.R.attr.colorSurfaceVariant, AndroidColor.LTGRAY
+    )
+    val onSurface = color(
+        com.google.android.material.R.attr.colorOnSurface, AndroidColor.BLACK
+    )
+    listOf(
+        android.content.DialogInterface.BUTTON_POSITIVE to (primaryContainer to onPrimaryContainer),
+        android.content.DialogInterface.BUTTON_NEGATIVE to (surfaceVariant to onSurface),
+        android.content.DialogInterface.BUTTON_NEUTRAL to (surfaceVariant to onSurface)
+    ).forEach { (which, colors) ->
+        val button = dialog.getButton(which) ?: return@forEach
+        button.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 50f * density
+            setColor(colors.first)
+        }
+        button.setTextColor(colors.second)
+        button.isAllCaps = false
+        button.setPadding(
+            (20 * density).toInt(), (10 * density).toInt(),
+            (20 * density).toInt(), (10 * density).toInt()
+        )
+        (button.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            params.marginStart = (6 * density).toInt()
+            params.marginEnd = (6 * density).toInt()
+            button.layoutParams = params
+        }
+    }
 }

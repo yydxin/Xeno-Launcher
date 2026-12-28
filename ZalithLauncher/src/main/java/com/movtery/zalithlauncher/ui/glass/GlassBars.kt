@@ -59,7 +59,7 @@ fun GlassTopAppBar(
     val glass = isGlassActive(GlassScope.TopBar)
     androidx.compose.material3.TopAppBar(
         title = { BarGlassScope { title() } },
-        modifier = modifier.glassScopeSurface(glass, RectangleShape),
+        modifier = modifier.glassScopeSurface(glass, RectangleShape, GlassScope.TopBar),
         navigationIcon = { BarGlassScope { navigationIcon() } },
         actions = { BarGlassScope { actions() } },
         expandedHeight = expandedHeight,
@@ -157,7 +157,7 @@ private fun GlassHostSnackbar(data: SnackbarData) {
             Modifier
                 .matchParentSize()
                 .padding(12.dp)
-                .glassScopeSurface(glass, glassShape(shape, glass))
+                .glassScopeSurface(glass, glassShape(shape, glass), GlassScope.Cards)
         )
         androidx.compose.material3.Snackbar(
             snackbarData = data,
@@ -186,7 +186,7 @@ fun GlassFloatingActionButton(
     val glass = isGlassActive(GlassScope.Buttons) && !LocalInsideGlassBar.current
     androidx.compose.material3.FloatingActionButton(
         onClick = onClick,
-        modifier = modifier.glassScopeSurface(glass, shape),
+        modifier = modifier.glassScopeSurface(glass, shape, GlassScope.Buttons),
         shape = glassShape(shape, glass),
         containerColor = if (glass) Color.Transparent else containerColor,
         contentColor = contentColor,

@@ -106,7 +106,8 @@ fun LocalImage(
     crossfade: Boolean = true,
     allowHardware: Boolean = true,
     alpha: Float = DefaultAlpha,
-    colorFilter: ColorFilter? = null
+    colorFilter: ColorFilter? = null,
+    onSuccess: (() -> Unit)? = null
 ) {
     if (model == null) {
         if (fallback != null) {
@@ -142,7 +143,8 @@ fun LocalImage(
         contentScale = contentScale,
         alignment = alignment,
         alpha = alpha,
-        colorFilter = colorFilter
+        colorFilter = colorFilter,
+        onSuccess = { onSuccess?.invoke() }
     )
 }
 

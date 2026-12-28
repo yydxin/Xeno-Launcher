@@ -51,7 +51,13 @@
     <string name="xzlc_mgl_update_failed">MobileGL update failed: %1$s. The bundled library will be used.</string>
     <string name="xzlc_mgl_bundled">Bundled</string>
     <string name="xzlc_mgl_from_update">Updated in-app</string>
+    <string name="xzlc_mgl_plugin_version">Plugin version (MobileGL-Android-Plugin): %1$s (%2$s)</string>
+    <string name="xzlc_mgl_core_version">Core version (MobileGL): %1$s</string>
+    <string name="xzlc_mgl_components">Components: SFPEW and IPC Server from plugin %1$s (%2$s), updated together with the core</string>
     <string name="xzlc_about_mobilegl_title">MobileGL (MGL renderer)</string>
-    <string name="xzlc_about_mobilegl_text">Built-in MobileGL renderer (DirectVulkan/DirectGLES, optional ANGLE) with in-app library updates. From tfgh6/MobileGL-Android-Plugin.</string>
+    <string name="xzlc_about_mobilegl_text">Built-in MobileGL renderer (DirectVulkan/DirectGLES, optional ANGLE) with in-app library updates. From tfgh6/MobileGL-Android-Plugin (upstream MobileGL-Dev/MobileGL).</string>
     <string name="xzlc_about_mobilegl_license">License: LGPL-3.0</string>
+    <string name="xzlc_about_kyant_title">AndroidLiquidGlass</string>
+    <string name="xzlc_about_kyant_text">The liquid-glass theme refraction/blur engine and Apple-style components (button/toggle/slider/bottom tabs) come from the open-source AndroidLiquidGlass project by Kyant0. Project: https://github.com/Kyant0/AndroidLiquidGlass</string>
+    <string name="xzlc_about_kyant_license">License: Apache-2.0</string>
 </resources>

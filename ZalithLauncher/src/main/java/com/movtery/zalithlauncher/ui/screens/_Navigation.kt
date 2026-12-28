@@ -25,6 +25,13 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavBackStack
@@ -66,6 +73,8 @@ fun <E: TitledNavKey> NavBackStack<E>.navigateTo(screenKey: E, useClassEquality:
     } else {
         if (screenKey == current) return //防止反复加载
     }
+    // 栈里已有同类 key 先移除，避免 Key used multiple times 崩溃
+    removeIf { it::class == screenKey::class }
     add(screenKey)
 }
 
@@ -123,13 +132,74 @@ fun rememberSwapTween(): FiniteAnimationSpec<Float> {
 @Composable
 fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform {
     val level = LauncherSettings.launcherAnimateSpeedLevel.state
-    return remember(level) {
+    val style = com.movtery.zalithlauncher.setting.AllSettings.animationStyle.state
+    val glass = com.movtery.zalithlauncher.ui.glass.LocalGlassEnabled.current
+    return remember(level, style, glass) {
         val transform: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
-            val window = SwapClock.record(initialState, targetState)
-            ContentTransform(
-                fadeIn(animationSpec = snap(delayMillis = window.enterDelayMillis)),
-                fadeOut(animationSpec = snap(delayMillis = window.exitDelayMillis)),
-            )
+            val duration = SwapTimeline.time(SwapTimeline.CONTENT_BASE)
+            when (style) {
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.SLIDE -> {
+                    // 按切换顺序定方向：往后切从右进，往前切从左进
+                    val order = listOf(
+                        "Render", "Appearance", "GlassStudio", "Game", "Control", "Gesture",
+                        "Launcher", "JavaManager", "ControlManager", "AboutInfo",
+                        "GameDownload", "ModPack", "Mod", "ResourcePack", "Save", "Shader",
+                        "SearchId", "Favorites", "Home", "FileManager", "Multiplayer",
+                        "Download", "Settings"
+                    )
+                    fun idx(s: Any?): Int {
+                        val name = s.toString()
+                        return order.indexOfFirst { name.contains(it) }
+                    }
+                    val forward = idx(targetState) >= idx(initialState)
+                    val dir = if (forward) 1 else -1
+                    (slideInHorizontally(tween(duration)) { dir * it / 3 } + fadeIn(tween(duration)) +
+                        if (glass) scaleIn(tween(duration), initialScale = 0.97f) else fadeIn(snap())) togetherWith
+                        (slideOutHorizontally(tween(duration)) { -dir * it / 3 } + fadeOut(tween(duration)) +
+                            if (glass) scaleOut(tween(duration), targetScale = 0.98f) else fadeOut(snap()))
+                }
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.VERTICAL -> {
+                    // 点上面的按钮动画从上往下，点下面的从下往上
+                    val order = listOf(
+                        "Render", "Appearance", "GlassStudio", "Game", "Control", "Gesture",
+                        "Launcher", "JavaManager", "ControlManager", "AboutInfo",
+                        "GameDownload", "ModPack", "Mod", "ResourcePack", "Save", "Shader",
+                        "SearchId", "Favorites", "Home", "FileManager", "Multiplayer",
+                        "Download", "Settings"
+                    )
+                    fun idx(s: Any?): Int = order.indexOfFirst { s.toString().contains(it) }
+                    val dir = if (idx(targetState) >= idx(initialState)) 1 else -1
+                    (slideInVertically(tween(duration)) { dir * it / 3 } + fadeIn(tween(duration)) +
+                        if (glass) scaleIn(tween(duration), initialScale = 0.97f) else fadeIn(snap())) togetherWith
+                        (slideOutVertically(tween(duration)) { -dir * it / 3 } + fadeOut(tween(duration)) +
+                            if (glass) scaleOut(tween(duration), targetScale = 0.98f) else fadeOut(snap()))
+                }
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.SCALE ->
+                    (scaleIn(tween(duration), initialScale = 0.92f) + fadeIn(tween(duration))) togetherWith
+                        (scaleOut(tween(duration), targetScale = 1.04f) + fadeOut(tween(duration)))
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.RISE ->
+                    (slideInVertically(tween(duration)) { it / 4 } + fadeIn(tween(duration)) +
+                        if (glass) scaleIn(tween(duration), initialScale = 0.96f) else fadeIn(snap())) togetherWith
+                        (slideOutVertically(tween(duration)) { -it / 6 } + fadeOut(tween(duration)))
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.ONESHOT ->
+                    // 一镜到底（测试）：缩放+滑动连续推进
+                    (scaleIn(tween(duration * 2), initialScale = 0.85f) + slideInHorizontally(tween(duration * 2)) { it / 2 } + fadeIn(tween(duration))) togetherWith
+                        (scaleOut(tween(duration * 2), targetScale = 1.15f) + slideOutHorizontally(tween(duration * 2)) { -it / 2 } + fadeOut(tween(duration)))
+                com.movtery.zalithlauncher.setting.enums.AnimationStyle.NONE ->
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                else -> {
+                    if (glass) {
+                        // 玻璃模式串行淡入会重影，直接瞬时切换
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        val window = SwapClock.record(initialState, targetState)
+                        ContentTransform(
+                            fadeIn(animationSpec = snap(delayMillis = window.enterDelayMillis)),
+                            fadeOut(animationSpec = snap(delayMillis = window.exitDelayMillis)),
+                        )
+                    }
+                }
+            }
         }
         transform
     }

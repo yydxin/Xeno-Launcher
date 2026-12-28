@@ -34,8 +34,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassNavigationRailItem as NavigationRailItem
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingTab
+import com.movtery.zalithlauncher.ui.glass.LiquidFloatingTabRow
+import com.movtery.zalithlauncher.ui.glass.glassScopeSurface
+import com.movtery.zalithlauncher.setting.AllSettings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,7 +141,38 @@ fun DownloadScreen(
         currentKey = backScreenViewModel.mainScreen.currentKey,
         useClassEquality = true
     ) { isVisible: Boolean ->
-        Row(modifier = Modifier.fillMaxSize()) {
+        val floatingSideBar = AllSettings.glassFloatingSideBar.state
+        if (floatingSideBar) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                val tabs = listOf(
+                    LiquidFloatingTab(R.drawable.ic_sports_esports_outlined, R.string.download_category_game) to backScreenViewModel.downloadGameScreen,
+                    LiquidFloatingTab(R.drawable.ic_package_2_outlined, R.string.download_category_modpack) to backScreenViewModel.downloadModPackScreen,
+                    LiquidFloatingTab(R.drawable.ic_extension_outlined, R.string.download_category_mod) to backScreenViewModel.downloadModScreen,
+                    LiquidFloatingTab(R.drawable.ic_format_paint_outlined, R.string.download_category_resource_pack) to backScreenViewModel.downloadResourcePackScreen,
+                    LiquidFloatingTab(R.drawable.ic_public, R.string.download_category_saves) to backScreenViewModel.downloadSavesScreen,
+                    LiquidFloatingTab(R.drawable.ic_lightbulb, R.string.download_category_shaders) to backScreenViewModel.downloadShadersScreen,
+                    LiquidFloatingTab(R.drawable.ic_card, R.string.download_category_by_id) to NormalNavKey.SearchId,
+                    LiquidFloatingTab(R.drawable.ic_favorite_outlined, R.string.download_category_favorites) to backScreenViewModel.downloadFavoritesScreen
+                )
+                LiquidFloatingTabRow(
+                    tabs = tabs.map { it.first },
+                    selectedIndex = tabs.indexOfFirst {
+                        it.second == backScreenViewModel.downloadScreen.currentKey
+                    },
+                    onSelect = { index -> key.backStack.navigateOnce(tabs[index].second) }
+                )
+                key("download-nav") {
+                NavigationUI(
+                    key = key,
+                    backScreenViewModel = backScreenViewModel,
+                    eventViewModel = eventViewModel,
+                    modpackImportViewModel = modpackImportViewModel,
+                    submitError = submitError,
+                    modifier = Modifier.fillMaxSize()
+                )
+                }
+            }
+        } else Row(modifier = Modifier.fillMaxSize()) {
             TabMenu(
                 modifier = Modifier.fillMaxHeight(),
                 isVisible = isVisible,
@@ -144,6 +180,7 @@ fun DownloadScreen(
                 backScreenViewModel = backScreenViewModel,
             )
 
+            key("download-nav") {
             NavigationUI(
                 key = key,
                 backScreenViewModel = backScreenViewModel,
@@ -152,6 +189,7 @@ fun DownloadScreen(
                 submitError = submitError,
                 modifier = Modifier.fillMaxHeight()
             )
+            }
         }
     }
 }
@@ -179,6 +217,11 @@ private fun TabMenu(
     val scrollState = rememberScrollState()
     Column(
         modifier = modifier
+            .glassScopeSurface(
+                enabled = AllSettings.glassScopeSideBar.state,
+                shape = MaterialTheme.shapes.large,
+                scope = com.movtery.zalithlauncher.ui.glass.GlassScope.SideBar
+            )
             .fadeEdge(scrollState)
             .width(IntrinsicSize.Min)
             .padding(start = 8.dp)

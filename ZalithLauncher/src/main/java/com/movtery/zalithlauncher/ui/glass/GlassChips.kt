@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /** Material 1.5.0-alpha29 shape overload, including its arrangement/padding parameters. */
 @Composable
@@ -55,12 +56,12 @@ fun GlassFilterChip(
 ) {
     // Disabled chips retain the complete Material disabled palette, outline and shape.
     val glass = isGlassActive(GlassScope.Buttons) && !LocalInsideGlassBar.current && enabled
-    val effectiveShape = glassShape(shape, glass)
+    val effectiveShape = if (glass) RoundedCornerShape(50) else glassShape(shape, glass)
     androidx.compose.material3.FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.glassScopeSurface(glass, effectiveShape),
+        modifier = modifier.glassScopeSurface(glass, effectiveShape, GlassScope.Buttons),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
@@ -70,7 +71,7 @@ fun GlassFilterChip(
             selectedContainerColor = selectionTint(colors.selectedContainerColor)
         ) else colors,
         elevation = elevation,
-        border = border,
+        border = if (glass) null else border,
         horizontalArrangement = horizontalArrangement,
         contentPadding = contentPadding,
         interactionSource = interactionSource
@@ -94,18 +95,18 @@ fun GlassAssistChip(
     interactionSource: MutableInteractionSource? = null
 ) {
     val glass = isGlassActive(GlassScope.Buttons) && !LocalInsideGlassBar.current && enabled
-    val effectiveShape = glassShape(shape, glass)
+    val effectiveShape = if (glass) RoundedCornerShape(50) else glassShape(shape, glass)
     androidx.compose.material3.AssistChip(
         onClick = onClick,
         label = label,
-        modifier = modifier.glassScopeSurface(glass, effectiveShape),
+        modifier = modifier.glassScopeSurface(glass, effectiveShape, GlassScope.Buttons),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = effectiveShape,
         colors = if (glass) colors.copy(containerColor = Color.Transparent) else colors,
         elevation = elevation,
-        border = border,
+        border = if (glass) null else border,
         horizontalArrangement = horizontalArrangement,
         contentPadding = contentPadding,
         interactionSource = interactionSource
@@ -134,7 +135,7 @@ fun SingleChoiceSegmentedButtonRowScope.GlassSegmentedButton(
         selected = selected,
         onClick = onClick,
         shape = effectiveShape,
-        modifier = modifier.glassScopeSurface(glass, effectiveShape),
+        modifier = modifier.glassScopeSurface(glass, effectiveShape, GlassScope.Buttons),
         enabled = enabled,
         colors = colors.withGlassContainers(glass),
         border = border,
@@ -167,7 +168,7 @@ fun MultiChoiceSegmentedButtonRowScope.GlassSegmentedButton(
         checked = checked,
         onCheckedChange = onCheckedChange,
         shape = effectiveShape,
-        modifier = modifier.glassScopeSurface(glass, effectiveShape),
+        modifier = modifier.glassScopeSurface(glass, effectiveShape, GlassScope.Buttons),
         enabled = enabled,
         colors = colors.withGlassContainers(glass),
         border = border,

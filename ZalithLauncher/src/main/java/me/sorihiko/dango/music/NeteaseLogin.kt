@@ -107,7 +107,7 @@ object NeteaseLogin {
                     }
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             DangoLogger.warn("NetEase QR login failed: {}", e.toString())
             if (my == session) state = State.ERROR
         }
@@ -190,7 +190,7 @@ object NeteaseLogin {
             conn.setRequestProperty("Cookie", cookie)
             conn.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
             if (conn.responseCode !in 200..299) return null
-            val text = conn.inputStream.use { String(it.readBytes(), StandardCharsets.UTF_8) }
+            val text = conn.inputStream.use { String(it.readLimited(4 * 1024 * 1024), StandardCharsets.UTF_8) }
             val cookies = conn.headerFields.entries
                 .filter { it.key != null && it.key.equals("Set-Cookie", ignoreCase = true) }
                 .flatMap { it.value }

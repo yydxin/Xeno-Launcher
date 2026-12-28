@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.utils.animation.SwapClock
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
@@ -147,10 +148,26 @@ private fun BaseScreen(
     content: @Composable (isVisible: Boolean) -> Unit,
     visible: Boolean
 ) {
+    // 1.0.34 流畅度：所有页面常驻组合（设置页约 10 个子页叠在一起），
+    // 隐藏页退场动画结束后 alpha 已为 0，但其全部玻璃卡片的离屏层仍被
+    // 每帧合成，是设置页掉帧的大头。退场窗口过后跳过整页绘制（组合与
+    // 状态保留，滚动位置不丢；重新进入时 visible 立即恢复绘制）。
+    var exitFinished by remember { mutableStateOf(!visible) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            exitFinished = false
+        } else {
+            delay((SwapTimeline.swapTime(SwapTimeline.EXIT_WINDOW) + 80).milliseconds)
+            exitFinished = true
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
+            .drawWithContent {
+                if (visible || !exitFinished) drawContent()
+            }
     ) {
         content(visible)
 

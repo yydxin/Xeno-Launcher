@@ -1,11 +1,15 @@
 /*
  * Xeno-Launcher
  * MobileGL in-app library update: downloads the official
- * tfgh6/MobileGL-Android-Plugin release APK, extracts libMobileGL.so for
- * this ABI into private storage after ELF architecture verification, and
- * pins its SHA-256 for the renderer proxy. Any failure keeps (or falls
- * back to) the bundled library; updating never requires reinstalling
- * the launcher.
+ * tfgh6/MobileGL-Android-Plugin release APK and extracts the three
+ * component libraries for this ABI (libMobileGL.so core,
+ * libSfpew_real.so, libMobileGLServer.so) into private storage as one
+ * group. Every library is ELF-architecture verified and SHA-256 pinned;
+ * the group is enabled only when all three verify, otherwise the whole
+ * group falls back to the bundled libraries so components never mix
+ * versions. A component that did not change between releases is fine:
+ * it is simply re-installed identical. Updating never requires
+ * reinstalling the launcher.
  */
 
 package com.movtery.zalithlauncher.game.renderer.renderers
@@ -23,13 +27,25 @@ import java.util.zip.ZipInputStream
 private const val TAG = "MobileGLUpdate"
 
 object MobileGLUpdate {
-    /** Version of the MobileGL libraries bundled with this launcher build. */
+    /** Plugin release version of the libraries bundled with this build. */
     const val BUNDLED_VERSION = "26.0.28"
+
+    /** MobileGL core version inside the bundled plugin release. */
+    const val BUNDLED_CORE_VERSION = "26.12-dev.7a04609"
+
+    /** The three component libraries updated together as one group. */
+    val LIBRARY_NAMES = listOf("libMobileGL.so", "libSfpew_real.so", "libMobileGLServer.so")
 
     private const val RELEASE_API =
         "https://api.github.com/repos/tfgh6/MobileGL-Android-Plugin/releases/latest"
 
-    data class UpdatedLibrary(val file: File, val sha256: String, val version: String)
+    data class UpdatedLibraries(
+        val core: File,
+        val coreSha256: String,
+        val sfpew: File,
+        val server: File,
+        val version: String
+    )
 
     sealed interface Result {
         data class Updated(val version: String) : Result
@@ -49,27 +65,41 @@ object MobileGLUpdate {
         else -> null
     }
 
-    fun currentVersion(): String = updatedLibrary()?.version ?: BUNDLED_VERSION
+    fun currentVersion(): String = updatedLibraries()?.version ?: BUNDLED_VERSION
 
-    fun isUpdated(): Boolean = updatedLibrary() != null
+    fun isUpdated(): Boolean = updatedLibraries() != null
 
     /**
-     * The verified updated library, or null to use the bundled one.
-     * Re-verifies existence and SHA-256 on every call so a corrupted or
-     * tampered file is never handed to the renderer proxy.
+     * The verified updated library group, or null to use the bundled one.
+     * Re-verifies existence and SHA-256 of all three libraries on every
+     * call; if any component is missing or corrupted the whole group
+     * falls back to bundled so versions never mix.
      */
-    fun updatedLibrary(): UpdatedLibrary? {
+    fun updatedLibraries(): UpdatedLibraries? {
         val abi = packagedAbi() ?: return null
         val meta = runCatching { JSONObject(metaFile().readText()) }.getOrNull() ?: return null
         if (meta.optString("abi") != abi) return null
-        val file = File(updateDir(), "libMobileGL.so")
-        if (!file.isFile || file.length() < 1_000_000) return null
-        val sha = sha256(file) ?: return null
-        if (sha != meta.optString("sha256")) {
-            Logger.warning(TAG, "Updated MobileGL library failed SHA-256 verification, using bundled")
-            return null
+        val hashes = meta.optJSONObject("sha256") ?: return null
+        val files = LIBRARY_NAMES.map { name ->
+            val file = File(updateDir(), name)
+            if (!file.isFile || file.length() < 1_000) return null
+            val sha = sha256(file) ?: return null
+            if (sha != hashes.optString(name)) {
+                Logger.warning(
+                    TAG,
+                    "Updated $name failed SHA-256 verification, using bundled group"
+                )
+                return null
+            }
+            file to sha
         }
-        return UpdatedLibrary(file, sha, meta.optString("version", BUNDLED_VERSION))
+        return UpdatedLibraries(
+            core = files[0].first,
+            coreSha256 = files[0].second,
+            sfpew = files[1].first,
+            server = files[2].first,
+            version = meta.optString("version", BUNDLED_VERSION)
+        )
     }
 
     /** Blocking; call from a background thread. */
@@ -97,20 +127,40 @@ object MobileGLUpdate {
             val url = apkUrl?.takeIf { it.startsWith("https://github.com/tfgh6/MobileGL-Android-Plugin/") }
                 ?: return Result.Failed("MobileGL_UI.apk not found in official release")
 
-            val tmp = File(updateDir(), "libMobileGL.so.tmp")
-            extractLibrary(url, "lib/$abi/libMobileGL.so", tmp)
-            verifyElf(tmp, abi)
-            val sha = sha256(tmp) ?: error("SHA-256 computation failed")
-            val dest = File(updateDir(), "libMobileGL.so")
-            if (dest.exists()) dest.delete()
-            check(tmp.renameTo(dest)) { "Failed to install updated library" }
-            metaFile().writeText(
-                JSONObject()
-                    .put("version", tag)
-                    .put("abi", abi)
-                    .put("sha256", sha)
-                    .toString()
-            )
+            // Extract and verify all three components first; install only
+            // when the whole group verifies, so a partial/corrupt update
+            // never replaces the working group. Unchanged components
+            // (identical files) install as-is without error.
+            val tmps = LIBRARY_NAMES.map { File(updateDir(), "$it.tmp") }
+            try {
+                extractLibraries(url, abi, LIBRARY_NAMES, tmps)
+                tmps.forEachIndexed { index, tmp ->
+                    verifyElf(tmp, abi, LIBRARY_NAMES[index])
+                }
+                val hashes = JSONObject()
+                tmps.forEachIndexed { index, tmp ->
+                    hashes.put(
+                        LIBRARY_NAMES[index],
+                        sha256(tmp) ?: error("SHA-256 computation failed")
+                    )
+                }
+                tmps.forEachIndexed { index, tmp ->
+                    val dest = File(updateDir(), LIBRARY_NAMES[index])
+                    if (dest.exists()) dest.delete()
+                    check(tmp.renameTo(dest)) {
+                        "Failed to install updated ${LIBRARY_NAMES[index]}"
+                    }
+                }
+                metaFile().writeText(
+                    JSONObject()
+                        .put("version", tag)
+                        .put("abi", abi)
+                        .put("sha256", hashes)
+                        .toString()
+                )
+            } finally {
+                tmps.forEach { runCatching { it.delete() } }
+            }
             Logger.info(TAG, "MobileGL updated to $tag ($abi)")
             Result.Updated(tag)
         }.getOrElse {
@@ -119,9 +169,9 @@ object MobileGLUpdate {
         }
     }
 
-    /** Remove the updated library, reverting to the bundled one. */
+    /** Remove the updated library group, reverting to the bundled one. */
     fun revertToBundled() {
-        File(updateDir(), "libMobileGL.so").delete()
+        LIBRARY_NAMES.forEach { File(updateDir(), it).delete() }
         metaFile().delete()
     }
 
@@ -140,7 +190,14 @@ object MobileGLUpdate {
         }
     }
 
-    private fun extractLibrary(apkUrl: String, entryName: String, dest: File) {
+    private fun extractLibraries(
+        apkUrl: String,
+        abi: String,
+        names: List<String>,
+        dests: List<File>
+    ) {
+        val wanted = names.mapIndexed { index, name -> "lib/$abi/$name" to dests[index] }
+            .toMap().toMutableMap()
         val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 120_000
@@ -151,21 +208,23 @@ object MobileGLUpdate {
             check(conn.responseCode in 200..299) { "HTTP ${conn.responseCode} downloading release" }
             ZipInputStream(conn.inputStream.buffered()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
-                    if (entry.name == entryName) {
+                while (entry != null && wanted.isNotEmpty()) {
+                    val dest = wanted.remove(entry.name)
+                    if (dest != null) {
                         dest.outputStream().use { out -> zip.copyTo(out, 64 * 1024) }
-                        return
                     }
                     entry = zip.nextEntry
                 }
             }
-            error("$entryName not found in official release APK")
+            check(wanted.isEmpty()) {
+                "Missing in official release APK: ${wanted.keys.joinToString()}"
+            }
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun verifyElf(file: File, abi: String) {
+    private fun verifyElf(file: File, abi: String, name: String) {
         val header = ByteArray(20)
         file.inputStream().use { check(it.read(header) == header.size) { "Library too small" } }
         check(
@@ -176,7 +235,9 @@ object MobileGLUpdate {
         val machine = (header[18].toInt() and 0xFF) or ((header[19].toInt() and 0xFF) shl 8)
         val expected = if (abi == "arm64-v8a") 183 else 62 // AArch64 / x86-64
         check(machine == expected) { "Downloaded library architecture mismatch (e_machine=$machine)" }
-        check(file.length() > 1_000_000) { "Downloaded library suspiciously small" }
+        // Core and SFPEW are multi-MB; the IPC server stub is only a few KB
+        val minSize = if (name == "libMobileGLServer.so") 1_000L else 1_000_000L
+        check(file.length() > minSize) { "Downloaded $name suspiciously small" }
     }
 
     private fun sha256(file: File): String? = runCatching {

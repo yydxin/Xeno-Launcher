@@ -575,12 +575,22 @@ fun Background(
     val backgroundFrame = viewModel.blurredBackgroundFrame
     val density = LocalDensity.current
     val glassBackdrop = com.movtery.zalithlauncher.ui.glass.LocalGlassBackdrop.current
+    // 静态壁纸图片异步加载完成计数：加载前录的背景层是空的，加载完必须重录一次
+    var imageLoadedTick by remember { mutableIntStateOf(0) }
+    val scheme = MaterialTheme.colorScheme
+    val glassStaticContent = contentKind == BackgroundContentKind.STATIC_IMAGE ||
+        contentKind == BackgroundContentKind.NONE
+    val glassContentKey = listOf(
+        contentKind, viewModel.refreshTrigger, viewModel.backgroundFile.absolutePath,
+        blur, opacity, backgroundMode, blurDecision, backgroundFrame, imageLoadedTick,
+        scheme.primaryContainer, scheme.surface, scheme.tertiaryContainer
+    )
 
     Box(
         modifier = modifier
             .then(
                 if (glassBackdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
-                    Modifier.throttledGlassBackground(glassBackdrop)
+                    Modifier.throttledGlassBackground(glassBackdrop, staticContent = glassStaticContent, contentKey = glassContentKey)
                 } else {
                     Modifier
                 }
@@ -635,7 +645,8 @@ fun Background(
                         BackgroundImage(
                             modifier = Modifier.fillMaxSize(),
                             imageFile = viewModel.backgroundFile,
-                            isAnimated = viewModel.isAnimatedImage
+                            isAnimated = viewModel.isAnimatedImage,
+                            onLoaded = { imageLoadedTick++ }
                         )
                     }
                 }
@@ -648,7 +659,8 @@ fun Background(
 private fun BackgroundImage(
     imageFile: File,
     isAnimated: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLoaded: (() -> Unit)? = null
 ) {
     //GIF 的动画帧由绘制 → invalidateSelf → 再绘制的自续循环推进，
     //任何一帧失效丢失都会让动画永久冻结，由帧时钟显式逐帧驱动重绘，保证循环自愈
@@ -677,5 +689,6 @@ private fun BackgroundImage(
         crossfade = false,
         // 背景会被捕获并模糊，硬件位图无法参与软件层处理
         allowHardware = false,
+        onSuccess = onLoaded
     )
 }

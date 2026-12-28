@@ -124,6 +124,14 @@ private fun Modifier.independentWindowSurface(
         onDispose { if (state.backdrop === backdrop) state.backdrop = null }
     }
 
+    // 对话框静止时不重复把壁纸录进 backdrop 层；图片/位置/尺寸变了才重录
+    val lastRecorded = remember(backdrop) {
+        object {
+            var image: GlassWallpaperSnapshot? = null
+            var origin: Offset? = null
+            var size: IntSize = IntSize.Zero
+        }
+    }
     val source = this
         .onGloballyPositioned { coordinates ->
             screenOrigin.value = coordinates.positionOnScreen().takeIf {
@@ -136,10 +144,16 @@ private fun Modifier.independentWindowSurface(
             val image = snapshot.value
             val origin = screenOrigin.value
             if (image != null && origin != null && size.width > 0f && size.height > 0f) {
-                backdrop.graphicsLayer.record(
-                    size = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                if (lastRecorded.image !== image || lastRecorded.origin != origin ||
+                    lastRecorded.size != recordSize
                 ) {
-                    drawImage(image.image, topLeft = image.origin - origin)
+                    backdrop.graphicsLayer.record(size = recordSize) {
+                        drawImage(image.image, topLeft = image.origin - origin)
+                    }
+                    lastRecorded.image = image
+                    lastRecorded.origin = origin
+                    lastRecorded.size = recordSize
                 }
             }
             drawContent()
@@ -148,7 +162,7 @@ private fun Modifier.independentWindowSurface(
 
     if (!surfaceEnabled) source
     else if (!ready) source.frostedSurface(shape)
-    else source.glassSurface(shape = shape, backdrop = backdrop)
+    else source.glassSurface(shape = shape, config = LocalGlassConfig.current.copy(blurRadius = LocalGlassConfig.current.blurRadius * 2f, refractionAmount = LocalGlassConfig.current.refractionAmount * 1.5f, depthEffect = true, tintAlpha = LocalGlassConfig.current.tintAlpha.coerceAtLeast(0.4f)), backdrop = backdrop, plainHighlight = true, scope = GlassScope.Dialogs)
 }
 
 /** No layout wrapper: ColumnScope/RowScope, menu intrinsics and sheet weights remain unchanged. */
@@ -174,7 +188,8 @@ fun GlassWindowBackdropHost(content: @Composable () -> Unit) {
     val state = remember { WindowGlassState() }
     Box(
         modifier = Modifier.independentWindowSurface(state, RectangleShape, surfaceEnabled = false),
-        propagateMinConstraints = true
+        // 不能传播最小约束：Dialog 窗口的 min 是整屏，会把弹窗撑满屏
+        propagateMinConstraints = false
     ) {
         WindowGlassLocals(state, content)
     }

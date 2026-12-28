@@ -42,7 +42,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import com.movtery.zalithlauncher.ui.glass.GlassButton as Button
-import androidx.compose.material3.Checkbox
+import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import com.movtery.zalithlauncher.ui.glass.GlassFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
@@ -57,6 +57,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGLUpdate
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.config.ConfigEntryState
 import com.movtery.zalithlauncher.game.renderer.config.ConfigScalar
@@ -103,6 +106,7 @@ import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableColumn
 import java.io.File
@@ -175,6 +179,9 @@ fun RendererConfigDialog(
                     )
 
                     val scrollState = rememberLazyListState()
+                    // MobileGL：版本与检查更新放在配置弹窗底部（不在渲染设置页单独显示）
+                    val hasMobileGLFooter =
+                        rendererId == MobileGLRenderer.getUniqueIdentifier()
                     LazyColumn(
                         modifier = Modifier
                             .fadeEdge(state = scrollState)
@@ -194,9 +201,11 @@ fun RendererConfigDialog(
                             contentType = { _, state -> state.entry::class }
                         ) { index, state ->
                             val position = when {
-                                session.states.size == 1 -> CardPosition.Single
+                                session.states.size == 1 && !hasMobileGLFooter ->
+                                    CardPosition.Single
                                 index == 0 -> CardPosition.Top
-                                index == session.states.lastIndex -> CardPosition.Bottom
+                                index == session.states.lastIndex && !hasMobileGLFooter ->
+                                    CardPosition.Bottom
                                 else -> CardPosition.Middle
                             }
                             when (state.entry) {
@@ -205,6 +214,11 @@ fun RendererConfigDialog(
                                 is OrderedChoiceEntry -> OrderedChoiceConfigItem(state, position)
                                 is NumberEntry -> NumberConfigItem(state, position)
                                 is TextEntry -> TextConfigItem(state, position)
+                            }
+                        }
+                        if (hasMobileGLFooter) {
+                            item(key = "mobilegl_update_footer") {
+                                MobileGLUpdateFooter()
                             }
                         }
                     }
@@ -598,6 +612,96 @@ private fun NumberConfigItem(state: ConfigEntryState, position: CardPosition) {
                 ),
                 shape = MaterialTheme.shapes.large
             )
+        }
+    }
+}
+
+/**
+ * MobileGL 版本显示 + 应用内检查更新（配置弹窗底部）。
+ * 从官方发布拉取新版库，校验后优先加载，失败回退内置版。
+ */
+@Composable
+private fun MobileGLUpdateFooter() {
+    var mglVersion by remember { mutableStateOf(MobileGLUpdate.currentVersion()) }
+    var mglUpdated by remember { mutableStateOf(MobileGLUpdate.isUpdated()) }
+    var mglChecking by remember { mutableStateOf(false) }
+    var mglResult by remember { mutableStateOf<MobileGLUpdate.Result?>(null) }
+    val mglScope = rememberCoroutineScope()
+    DialogItemLayout(CardPosition.Bottom) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(all = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val sourceLabel = stringResource(
+                if (mglUpdated) R.string.xzlc_mgl_from_update
+                else R.string.xzlc_mgl_bundled
+            )
+            Text(
+                text = stringResource(R.string.xzlc_mgl_version_title) + ": " + mglVersion +
+                    " (" + sourceLabel + ")",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = stringResource(
+                    R.string.xzlc_mgl_plugin_version, mglVersion, sourceLabel
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = stringResource(
+                    R.string.xzlc_mgl_core_version,
+                    if (mglUpdated) "plugin " + mglVersion else MobileGLUpdate.BUNDLED_CORE_VERSION
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = stringResource(
+                    R.string.xzlc_mgl_components, mglVersion, sourceLabel
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(
+                enabled = !mglChecking,
+                onClick = {
+                    mglChecking = true
+                    mglResult = null
+                    mglScope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                MobileGLUpdate.checkAndUpdate()
+                            }
+                        }.getOrElse {
+                            MobileGLUpdate.Result.Failed(it.message ?: "unknown")
+                        }
+                        mglChecking = false
+                        mglVersion = MobileGLUpdate.currentVersion()
+                        mglUpdated = MobileGLUpdate.isUpdated()
+                        mglResult = result
+                    }
+                }
+            ) {
+                Text(
+                    text = stringResource(
+                        if (mglChecking) R.string.xzlc_mgl_checking
+                        else R.string.xzlc_mgl_check_update
+                    )
+                )
+            }
+            mglResult?.let { result ->
+                Text(
+                    text = when (result) {
+                        is MobileGLUpdate.Result.Updated ->
+                            stringResource(R.string.xzlc_mgl_updated, result.version)
+                        is MobileGLUpdate.Result.AlreadyLatest ->
+                            stringResource(R.string.xzlc_mgl_latest, result.version)
+                        is MobileGLUpdate.Result.Failed ->
+                            stringResource(R.string.xzlc_mgl_update_failed, result.message)
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }

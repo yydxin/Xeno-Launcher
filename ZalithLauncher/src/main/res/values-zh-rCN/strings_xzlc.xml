@@ -51,7 +51,13 @@
     <string name="xzlc_mgl_update_failed">MobileGL 更新失败：%1$s，将继续使用内置库。</string>
     <string name="xzlc_mgl_bundled">内置</string>
     <string name="xzlc_mgl_from_update">应用内更新</string>
+    <string name="xzlc_mgl_plugin_version">插件版本（MobileGL-Android-Plugin）：%1$s（%2$s）</string>
+    <string name="xzlc_mgl_core_version">核心版本（MobileGL）：%1$s</string>
+    <string name="xzlc_mgl_components">组件：SFPEW、IPC Server 随插件 %1$s（%2$s），与核心整组更新</string>
     <string name="xzlc_about_mobilegl_title">MobileGL（MGL 渲染器）</string>
-    <string name="xzlc_about_mobilegl_text">内置 MobileGL 渲染器（DirectVulkan/DirectGLES、可选 ANGLE），支持应用内更新库。来自 tfgh6/MobileGL-Android-Plugin。</string>
+    <string name="xzlc_about_mobilegl_text">内置 MobileGL 渲染器（DirectVulkan/DirectGLES、可选 ANGLE），支持应用内更新库。来自 tfgh6/MobileGL-Android-Plugin（上游 MobileGL-Dev/MobileGL）。</string>
     <string name="xzlc_about_mobilegl_license">许可证：LGPL-3.0</string>
+    <string name="xzlc_about_kyant_title">AndroidLiquidGlass 液态玻璃</string>
+    <string name="xzlc_about_kyant_text">液态玻璃主题的折射/模糊效果引擎与苹果风组件（按钮/开关/滑杆/底栏）来自开源项目 AndroidLiquidGlass，作者 Kyant0。项目地址：https://github.com/Kyant0/AndroidLiquidGlass</string>
+    <string name="xzlc_about_kyant_license">许可证：Apache-2.0</string>
 </resources>

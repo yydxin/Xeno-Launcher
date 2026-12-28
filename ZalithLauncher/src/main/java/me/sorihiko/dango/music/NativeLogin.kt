@@ -45,7 +45,7 @@ object NativeLogin {
         if (provider == MusicSource.KUGOU) Thread({
             try {
                 kugouLite(current)
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 me.sorihiko.dango.DangoLogger.warn("Kugou lite login failed: {}", error.toString())
                 update(current) { liteState = NeteaseLogin.State.ERROR }
             }
@@ -53,7 +53,7 @@ object NativeLogin {
         Thread({
             try {
                 if (provider == MusicSource.QQ) qq(current) else kugou(current)
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 update(current) {
                     state = NeteaseLogin.State.ERROR
                     message = if (error is SourceAccessException) error.message.orEmpty() else "Login request failed. Refresh the QR code and try again."

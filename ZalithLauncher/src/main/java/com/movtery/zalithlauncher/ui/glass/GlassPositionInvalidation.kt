@@ -30,7 +30,11 @@ internal class GlassPositionNode : Modifier.Node(), DrawModifierNode, GlobalPosi
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         val origin = coordinates.positionOnScreen()
         if (!origin.x.isFinite() || !origin.y.isFinite()) return
-        if (origin != lastOrigin || coordinates.size != lastSize) {
+        // 亚像素位移不触发整块玻璃重绘：采样偏移不到 1px 时画面无可见差别
+        val moved = lastOrigin == Offset.Unspecified ||
+            kotlin.math.abs(origin.x - lastOrigin.x) >= 1f ||
+            kotlin.math.abs(origin.y - lastOrigin.y) >= 1f
+        if (moved || coordinates.size != lastSize) {
             lastOrigin = origin
             lastSize = coordinates.size
             invalidateDraw()

@@ -229,12 +229,32 @@ fun HomeGrid(
                 containerColor = cardColor(),
                 contentColor = onCardColor(),
                 cardBackground = { base ->
-                    base.backgroundGlass(
-                        blur = LauncherSettings.backgroundBlur.state,
-                        color = cardColor(),
-                        enabled = true
-                    )
+                    if (com.movtery.zalithlauncher.ui.glass.isGlassActive(
+                            com.movtery.zalithlauncher.ui.glass.GlassScope.Cards
+                        )
+                    ) {
+                        base
+                    } else {
+                        base.backgroundGlass(
+                            blur = LauncherSettings.backgroundBlur.state,
+                            color = cardColor(),
+                            enabled = true
+                        )
+                    }
                 },
+                cardSurface = { modifier, shape, container, content, elevation, cardContent ->
+                    // 主页卡片液态玻璃：之前只走旧 backgroundGlass，所以卡片没玻璃
+                    Surface(
+                        modifier = modifier,
+                        shape = shape,
+                        color = container,
+                        contentColor = content,
+                        shadowElevation = elevation,
+                        scope = com.movtery.zalithlauncher.ui.glass.GlassScope.Cards
+                    ) {
+                        androidx.compose.foundation.layout.Column(content = cardContent)
+                    }
+                }
             )
         }
         CardGridAutoScroll(
@@ -304,7 +324,8 @@ private fun AdjustingBar(
         shadowElevation = 3.dp
     ) {
         Row(
-            modifier = Modifier.padding(all = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(visible = isServerCard && adjustingId != null) {
@@ -317,7 +338,6 @@ private fun AdjustingBar(
                         contentDescription = stringResource(R.string.generic_setting)
                     )
                 }
-                Spacer(Modifier.width(2.dp))
             }
 
             IconButton(
@@ -331,8 +351,6 @@ private fun AdjustingBar(
                     contentDescription = stringResource(R.string.generic_delete)
                 )
             }
-
-            Spacer(Modifier.width(2.dp))
 
             IconButton(
                 modifier = Modifier.size(34.dp),

@@ -38,7 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.movtery.zalithlauncher.ui.glass.GlassMaterialAlertDialog as AlertDialog
 import com.movtery.zalithlauncher.ui.glass.GlassButton as Button
-import androidx.compose.material3.Checkbox
+import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import com.movtery.zalithlauncher.ui.glass.GlassFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface

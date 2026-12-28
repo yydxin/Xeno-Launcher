@@ -230,7 +230,7 @@ fun BaseIconTextButton(
     val glassEnabled = isGlassActive(GlassScope.Buttons)
     Row(
         modifier = modifier
-            .glassScopeSurface(glassEnabled, shape)
+            .glassScopeSurface(glassEnabled, shape, com.movtery.zalithlauncher.ui.glass.GlassScope.Buttons)
             .clip(shape = com.movtery.zalithlauncher.ui.glass.glassShape(shape, glassEnabled))
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .padding(PaddingValues(horizontal = 8.dp, vertical = 4.dp))
@@ -261,7 +261,7 @@ fun TouchableButton(
         color = if (glassEnabled) Color.Transparent else colors.containerColor,
         contentColor = if (glassEnabled) MaterialTheme.colorScheme.onSurface else colors.contentColor,
         modifier = modifier
-            .glassScopeSurface(glassEnabled, CircleShape)
+            .glassScopeSurface(glassEnabled, CircleShape, com.movtery.zalithlauncher.ui.glass.GlassScope.Buttons)
             .semantics { role = Role.Button }
             .pointerInput(Unit) {
                 awaitEachGesture {

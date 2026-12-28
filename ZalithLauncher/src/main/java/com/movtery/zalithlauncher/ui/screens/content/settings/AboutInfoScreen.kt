@@ -227,6 +227,13 @@ fun AboutInfoScreen(
                             openLink = { openLink("https://github.com/tfgh6/MobileGL-Android-Plugin") },
                             openLicense = { openLicense(R.raw.mobilegl_license) }
                         )
+                        LinkIconItem(
+                            icon = painterResource(R.drawable.img_kyant),
+                            title = stringResource(R.string.xzlc_about_kyant_title),
+                            text = stringResource(R.string.xzlc_about_kyant_text) + "\n" +
+                                stringResource(R.string.xzlc_about_kyant_license),
+                            openLink = { openLink("https://github.com/Kyant0/AndroidLiquidGlass") }
+                        )
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_sponsor),
                             title = stringResource(R.string.about_sponsors_title),

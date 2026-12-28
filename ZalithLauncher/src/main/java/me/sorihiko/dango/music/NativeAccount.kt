@@ -57,7 +57,7 @@ object NativeAccounts {
         if (loaded.add(source)) {
             try {
                 val file = path(source)
-                if (Files.isRegularFile(file)) {
+                if (Files.isRegularFile(file) && Files.size(file) in 1..1_000_000L) {
                     val root = JsonParser().parse(String(Files.readAllBytes(file), Charsets.UTF_8)).asJsonObject
                     require(root.text("source") == source.key)
                     val manager = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
@@ -84,16 +84,19 @@ object NativeAccounts {
                         if (root.has("loginType")) root.number("loginType").toInt() else 2, root.text("avatarUrl"),
                         root.get("concept")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
                         root.get("renewal")?.takeIf { it.isJsonObject && source == MusicSource.QQ }?.asJsonObject)
-                    if (account.userId.matches(Regex("[0-9]{1,20}")) && account.userId.any { it != '0' } &&
+                    if (account.userId.matches(Regex("[0-9]{1,18}")) && account.userId.any { it != '0' } &&
                         (if (source == MusicSource.QQ) manager.cookieStore.cookies.any { it.name == "qqmusic_key" } else account.token.isNotEmpty())) accounts[source] = account
                 }
-            } catch (_: Exception) { /* Missing, expired or invalid local state: offer QR login again. */ }
+            } catch (_: Throwable) {
+                // 坏数据/半写文件：本进程允许下次重试，不永久卡在未登录
+                loaded.remove(source)
+            }
         }
         accounts[source]
     }
 
     internal fun save(account: NativeAccount) = synchronized(lock) {
-        require(account.source != MusicSource.NETEASE && account.userId.matches(Regex("[0-9]{1,20}")) && account.userId.any { it != '0' })
+        require(account.source != MusicSource.NETEASE && account.userId.matches(Regex("[0-9]{1,18}")) && account.userId.any { it != '0' })
         val root = JsonObject().apply {
             addProperty("source", account.source.key); addProperty("userId", account.userId)
             addProperty("nickname", account.nickname); addProperty("token", account.token); addProperty("deviceId", account.deviceId)
@@ -120,7 +123,11 @@ object NativeAccounts {
         Files.createDirectories(target.parent)
         val temporary = target.resolveSibling(target.fileName.toString() + ".tmp")
         Files.write(temporary, root.toString().toByteArray(Charsets.UTF_8))
-        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
+        try {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: Exception) {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
+        }
         accounts[account.source] = account
         loaded.add(account.source)
     }
@@ -138,7 +145,8 @@ object NativeAccounts {
             try {
                 val renewed = QqAppSession().renew(account) ?: return@execute
                 synchronized(lock) { if (accounts[account.source] === account) save(renewed) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Error 也兜住：后台线程未捕获异常会杀整个进程
                 me.sorihiko.dango.DangoLogger.warn("QQ Music login renewal failed: {}", e.javaClass.simpleName)
             }
         }
@@ -160,7 +168,7 @@ object NativeAccounts {
                         KugouCatalog.image(KugouWeb.cookiePart(account.cookies,"Pic").ifEmpty { cookie(account.cookies,"KugooPic") }).ifEmpty { account.avatarUrl },
                         account.concept)
                 updateProfileIfCurrent(account, updated)
-            } catch (_: Exception) { /* Cosmetic metadata failure leaves the verified login intact. */ }
+            } catch (_: Throwable) { /* Cosmetic metadata failure leaves the verified login intact. */ }
         }
     }
 
@@ -171,7 +179,7 @@ object NativeAccounts {
     }
 
     fun logout(source: MusicSource) = synchronized(lock) {
-        Files.deleteIfExists(path(source))
+        runCatching { Files.deleteIfExists(path(source)) }
         accounts.remove(source)
         loaded.add(source)
         Unit

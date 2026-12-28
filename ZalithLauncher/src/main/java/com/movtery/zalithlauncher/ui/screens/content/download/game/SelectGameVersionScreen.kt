@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.download.game
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.Orientation
@@ -359,6 +360,7 @@ private fun VersionHeader(
     itemContentColor: Color,
     onRefreshClick: () -> Unit = {}
 ) {
+    var searchExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier = modifier) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -366,7 +368,7 @@ private fun VersionHeader(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val scrollState = rememberScrollState()
-                Row(
+                androidx.compose.animation.AnimatedVisibility(visible = !searchExpanded, enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()) { Row(
                     modifier = Modifier
                         .fadeEdge(
                             state = scrollState,
@@ -406,14 +408,35 @@ private fun VersionHeader(
                         },
                         text = stringResource(R.string.download_game_type_old)
                     )
-                }
+                } }
 
-                //搜索、刷新
+                //搜索在右边独立圆按钮，展开/收起带动画：点开展开、旁边筛选收起；关掉恢复
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    androidx.compose.animation.AnimatedContent(
+                        modifier = Modifier.weight(1f),
+                        targetState = searchExpanded,
+                        transitionSpec = {
+                            (androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn()) togetherWith
+                                (androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut())
+                        },
+                        label = "searchExpand"
+                    ) { expanded ->
+                    if (!expanded) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { searchExpanded = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_search),
+                                contentDescription = stringResource(R.string.generic_search)
+                            )
+                        }
+                        }
+                    } else {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SimpleTextInputField(
                         modifier = Modifier.weight(1f),
                         value = versionFilter.id,
@@ -429,7 +452,20 @@ private fun VersionHeader(
                         }
                     )
 
+                    IconButton(onClick = {
+                        searchExpanded = false
+                        onVersionFilterChange(versionFilter.copy(id = ""))
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.generic_search)
+                        )
+                    }
+                    }
+                    }
+                    }
                     IconButton(
+                        modifier = Modifier.size(48.dp),
                         onClick = onRefreshClick
                     ) {
                         Icon(

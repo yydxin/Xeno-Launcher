@@ -57,9 +57,12 @@ object NeteaseApi {
 
     /** 读 cookie 文件；只填了 MUSIC_U 的值也行 */
     private fun cookie(): String {
-        val f = cookieFile
-        if (!f.isFile) return ""
-        var c = String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim()
+        // 坏文件/不可读/异常巨大都按未登录处理，绝不抛异常崩进程
+        val f = runCatching { cookieFile }.getOrNull() ?: return ""
+        if (!f.isFile || f.length() !in 1..100_000L) return ""
+        var c = runCatching {
+            String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim()
+        }.getOrDefault("")
         if (c.isEmpty()) return ""
         if (!c.contains("=")) c = "MUSIC_U=$c"
         return c
@@ -72,8 +75,14 @@ object NeteaseApi {
         try {
             val f = cookieFile
             f.parentFile.mkdirs()
-            f.writeText(cookie, StandardCharsets.UTF_8)
-        } catch (e: Exception) {
+            // 原子写：tmp + rename，进程被杀不留半截 cookie
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(cookie, StandardCharsets.UTF_8)
+            if (!tmp.renameTo(f)) {
+                f.writeText(cookie, StandardCharsets.UTF_8)
+                tmp.delete()
+            }
+        } catch (e: Throwable) {
             DangoLogger.warn("Save NetEase cookie failed: {}", e.toString())
         }
         resetUser()
@@ -94,7 +103,7 @@ object NeteaseApi {
 
     /** 第一次运行时创建一个空的 cookie 文件，方便用户找到位置 */
     fun ensureCookieFile() {
-        val f = cookieFile
+        val f = runCatching { cookieFile }.getOrNull() ?: return
         if (f.exists()) return
         try {
             f.parentFile.mkdirs()
@@ -656,7 +665,7 @@ object NeteaseApi {
     }
 
     /** 下载（跟随重定向，包括 http↔https）；只对 music.163.com 带 cookie */
-    fun request(url: String, accept: String = "*/*", maxBytes: Int = 64 * 1024 * 1024): ByteArray? = try {
+    fun request(url: String, accept: String = "*/*", maxBytes: Int = 8 * 1024 * 1024): ByteArray? = try {
         requestOnce(url, accept, maxBytes)
     } catch (e: java.net.SocketException) {
         // 网易云偶尔直接把连接断掉（Connection reset）：等一下再试一次，大多就好了

@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +70,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -403,6 +409,12 @@ fun MusicSongCard(
     modifier: Modifier = Modifier
 ) {
     val controller = MusicPlayerController
+    // 悬浮窗大小倍率（播放器设置里可调）：先轻量加载持久化值，默认 1.0=原大小
+    val context = LocalContext.current
+    controller.loadUiPrefs(context)
+    val scale = controller.islandScale
+    val density = LocalDensity.current
+    var dragging by remember { mutableStateOf(false) }
     val track = controller.currentTrack
     var expanded by remember { mutableStateOf(false) }
     val visible = controller.islandEnabled && !panelOpen && track != null &&
@@ -421,26 +433,55 @@ fun MusicSongCard(
     ) {
         if (track != null) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape((28 * scale).dp),
                 color = Color.Black.copy(alpha = 0.72f),
                 contentColor = Color.White,
-                shadowElevation = 8.dp,
-                modifier = Modifier.clickable { expanded = !expanded }
+                shadowElevation = (if (dragging) 16 * scale else 8 * scale).dp,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = with(density) { controller.islandOffsetX.dp.roundToPx() },
+                            y = with(density) { controller.islandOffsetY.dp.roundToPx() }
+                        )
+                    }
+                    .pointerInput(controller.islandDragEnabled) {
+                        if (controller.islandDragEnabled) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragging = true },
+                                onDragEnd = {
+                                    dragging = false
+                                    controller.saveIslandOffset(context)
+                                },
+                                onDragCancel = {
+                                    dragging = false
+                                    controller.saveIslandOffset(context)
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    controller.moveIslandBy(
+                                        dxDp = dragAmount.x / density.density,
+                                        dyDp = dragAmount.y / density.density
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    .clickable { expanded = !expanded }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = (12 * scale).dp, vertical = (8 * scale).dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
                         model = coverRequest(track.coverUrl, sizePx = 128),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                        modifier = Modifier.size((36 * scale).dp).clip(CircleShape)
                             .background(Color.DarkGray)
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.width(if (expanded) 220.dp else 150.dp)) {
-                        Text(track.name, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    Spacer(Modifier.width((10 * scale).dp))
+                    Column(modifier = Modifier.width((if (expanded) 220 * scale else 150 * scale).dp)) {
+                        Text(track.name, fontSize = (13 * scale).sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val lyricLine by remember(controller.lyrics, controller.islandLyricsEnabled) {
                             derivedStateOf {
@@ -462,24 +503,24 @@ fun MusicSongCard(
                                 positionMs = { controller.positionMs },
                                 sungColor = Color(0xFFFF5C8A),
                                 unsungColor = Color.White.copy(alpha = 0.75f),
-                                fontSize = 11.sp,
+                                fontSize = (11 * scale).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         } else {
                             Text(
                                 track.artists.joinToString(" / "),
-                                fontSize = 11.sp,
+                                fontSize = (11 * scale).sp,
                                 color = Color.White.copy(alpha = 0.75f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (expanded && controller.durationMs > 0) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height((6 * scale).dp))
                             Box(
-                                modifier = Modifier.fillMaxWidth().height(3.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                                modifier = Modifier.fillMaxWidth().height((3 * scale).dp)
+                                    .clip(RoundedCornerShape((2 * scale).dp))
                                     .background(Color.White.copy(alpha = 0.25f))
                             ) {
                                 Box(
@@ -488,14 +529,14 @@ fun MusicSongCard(
                                             (controller.positionMs.toFloat() / controller.durationMs)
                                                 .coerceIn(0f, 1f)
                                         )
-                                        .height(3.dp)
+                                        .height((3 * scale).dp)
                                         .background(Color(0xFFFF5C8A))
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.width(6.dp))
-                    IconButton(onClick = { controller.togglePlayPause() }, modifier = Modifier.size(36.dp)) {
+                    Spacer(Modifier.width((6 * scale).dp))
+                    IconButton(onClick = { controller.togglePlayPause() }, modifier = Modifier.size((36 * scale).dp)) {
                         Icon(
                             painterResource(
                                 if (controller.isPlaying) R.drawable.ic_pause_filled
@@ -506,14 +547,14 @@ fun MusicSongCard(
                         )
                     }
                     if (expanded) {
-                        IconButton(onClick = { controller.next() }, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = { controller.next() }, modifier = Modifier.size((36 * scale).dp)) {
                             Icon(
                                 painterResource(R.drawable.ic_skip_next_filled),
                                 contentDescription = "下一首",
                                 tint = Color.White
                             )
                         }
-                        IconButton(onClick = onOpenPlayer, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onOpenPlayer, modifier = Modifier.size((36 * scale).dp)) {
                             Icon(
                                 painterResource(R.drawable.ic_music_note),
                                 contentDescription = "打开音乐播放器",

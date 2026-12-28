@@ -65,8 +65,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.movtery.zalithlauncher.ui.glass.GlassSlider as Slider
+import com.movtery.zalithlauncher.ui.glass.GlassSwitch as Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1590,6 +1590,7 @@ private fun saveQrToGallery(context: android.content.Context, bytes: ByteArray, 
 private fun MusicSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val controller = MusicPlayerController
+    controller.loadUiPrefs(context)
     var exportResult by remember { mutableStateOf<String?>(null) }
     val latestCrash = remember { CrashLog.latestCrashTime(context) }
     AlertDialog(
@@ -1632,6 +1633,79 @@ private fun MusicSettingsDialog(onDismiss: () -> Unit) {
                         onCheckedChange = { controller.setIslandLyricsEnabled(context, it) }
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("音乐悬浮窗大小", fontSize = 14.sp)
+                        Text(
+                            "游戏内灵动岛胶囊的大小，100% 为原大小，可调到 20%，拖动立即生效",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        "${(controller.islandScale * 100).toInt()}%",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Slider(
+                    value = controller.islandScale,
+                    onValueChange = { controller.setIslandScale(context, it) },
+                    valueRange = 0.2f..1f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("长按拖动悬浮窗", fontSize = 14.sp)
+                        Text(
+                            "开启后长按游戏内音乐悬浮窗可拖到任意位置，位置会记住",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = controller.islandDragEnabled,
+                        onCheckedChange = { controller.setIslandDragEnabled(context, it) }
+                    )
+                }
+                if (controller.islandOffsetX != 0f || controller.islandOffsetY != 0f) {
+                    TextButton(onClick = { controller.resetIslandOffset(context) }) {
+                        Text("把悬浮窗放回顶部居中", fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("播放器窗口大小", fontSize = 14.sp)
+                        Text(
+                            "打开播放器时窗口占屏幕的比例，100% 为原大小",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        "${(controller.overlayScale * 100).toInt()}%",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Slider(
+                    value = controller.overlayScale,
+                    onValueChange = { controller.setOverlayScale(context, it) },
+                    valueRange = 0.6f..1f,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))

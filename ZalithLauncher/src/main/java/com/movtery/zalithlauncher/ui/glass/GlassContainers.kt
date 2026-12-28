@@ -31,7 +31,7 @@ fun GlassSurface(
 ) {
     val glass = isGlassActive(scope)
     androidx.compose.material3.Surface(
-        modifier = modifier.glassScopeSurface(glass, shape), shape = glassShape(shape, glass),
+        modifier = modifier.glassScopeSurface(glass, shape, scope), shape = glassShape(shape, glass),
         color = if (glass) Color.Transparent else color, contentColor = contentColor,
         tonalElevation = if (glass) 0.dp else tonalElevation,
         shadowElevation = if (glass) 0.dp else shadowElevation, border = border, content = content
@@ -55,7 +55,7 @@ fun GlassSurface(
 ) {
     val glass = isGlassActive(scope)
     androidx.compose.material3.Surface(
-        onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape), enabled = enabled,
+        onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape, scope), enabled = enabled,
         shape = glassShape(shape, glass), color = if (glass) Color.Transparent else color, contentColor = contentColor,
         tonalElevation = if (glass) 0.dp else tonalElevation,
         shadowElevation = if (glass) 0.dp else shadowElevation, border = border,
@@ -80,7 +80,7 @@ fun GlassSurface(
 ) {
     val glass = isGlassActive(LocalGlassSurfaceScope.current)
     androidx.compose.material3.Surface(
-        selected = selected, onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape),
+        selected = selected, onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape, LocalGlassSurfaceScope.current),
         enabled = enabled, shape = glassShape(shape, glass), color = if (glass) Color.Transparent else color,
         contentColor = contentColor, tonalElevation = if (glass) 0.dp else tonalElevation,
         shadowElevation = if (glass) 0.dp else shadowElevation, border = border,
@@ -99,7 +99,7 @@ fun GlassCard(
 ) {
     val glass = isGlassActive(LocalGlassSurfaceScope.current)
     androidx.compose.material3.Card(
-        modifier = modifier.glassScopeSurface(glass, shape), shape = glassShape(shape, glass),
+        modifier = modifier.glassScopeSurface(glass, shape, LocalGlassSurfaceScope.current), shape = glassShape(shape, glass),
         colors = if (glass) colors.copy(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent) else colors,
         elevation = if (glass) CardDefaults.cardElevation() else elevation, border = border, content = content
     )
@@ -119,7 +119,7 @@ fun GlassCard(
 ) {
     val glass = isGlassActive(LocalGlassSurfaceScope.current)
     androidx.compose.material3.Card(
-        onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape), enabled = enabled,
+        onClick = onClick, modifier = modifier.glassScopeSurface(glass, shape, LocalGlassSurfaceScope.current), enabled = enabled,
         shape = glassShape(shape, glass), colors = if (glass) colors.copy(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent) else colors,
         elevation = if (glass) CardDefaults.cardElevation() else elevation, border = border,
         interactionSource = interactionSource, content = content

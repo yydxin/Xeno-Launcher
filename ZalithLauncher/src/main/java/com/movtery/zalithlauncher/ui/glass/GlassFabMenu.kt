@@ -23,7 +23,7 @@ fun GlassToggleFloatingActionButton(
         val radius = LocalGlassConfig.current.cornerRadius.dp
         androidx.compose.material3.ToggleFloatingActionButton(
             checked = checked, onCheckedChange = onCheckedChange,
-            modifier = modifier.glassScopeSurface(true, CircleShape),
+            modifier = modifier.glassScopeSurface(true, CircleShape, GlassScope.Buttons),
             containerColor = { Color.Transparent }, containerCornerRadius = { radius }, content = content
         )
     } else {
@@ -43,7 +43,7 @@ fun FloatingActionButtonMenuScope.GlassFloatingActionButtonMenuItem(
     if (isGlassActive(GlassScope.Buttons) && !LocalInsideGlassBar.current) {
         MaterialFloatingActionButtonMenuItem(
             onClick = onClick, text = text, icon = icon,
-            modifier = modifier.glassScopeSurface(true, CircleShape),
+            modifier = modifier.glassScopeSurface(true, CircleShape, GlassScope.Buttons),
             containerColor = Color.Transparent
         )
     } else {

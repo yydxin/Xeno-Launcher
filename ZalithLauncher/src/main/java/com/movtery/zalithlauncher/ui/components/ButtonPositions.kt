@@ -92,7 +92,7 @@ private fun PositionButtonBase(
     ) {
         Surface(
             modifier = modifier
-                .glassScopeSurface(glassEnabled, shape)
+                .glassScopeSurface(glassEnabled, shape, GlassScope.Buttons)
                 .semantics { role = Role.Button },
             shape = shape,
             onClick = onClick,

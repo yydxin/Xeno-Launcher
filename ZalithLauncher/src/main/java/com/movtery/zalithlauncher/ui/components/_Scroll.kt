@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -67,6 +68,8 @@ fun Modifier.fadeEdge(
     style: FadeStyle = createDefaultFadeStyle(direction)
 ): Modifier {
     val fadePx = with(LocalDensity.current) { length.toPx() }
+    // 默认渐变刷子记住，避免每次重组新建 Brush 触发重绘（视觉不变）
+    val rememberedStyle = remember(style) { style }
 
     return this
         //使用离屏合成，让混合模式只影响当前组件，不污染父级与同级元素
@@ -81,7 +84,7 @@ fun Modifier.fadeEdge(
             } else 0f
 
             drawContent()
-            drawFadeEdges(startFade, endFade, direction, position, style)
+            drawFadeEdges(startFade, endFade, direction, position, rememberedStyle)
         }
 }
 
@@ -105,6 +108,7 @@ fun Modifier.fadeEdge(
     style: FadeStyle = createDefaultFadeStyle(direction)
 ): Modifier {
     val fadePx = with(LocalDensity.current) { length.toPx() }
+    val rememberedStyle = remember(style) { style }
 
     return this
         //使用离屏合成，让混合模式只影响当前组件，不污染父级与同级元素
@@ -138,7 +142,7 @@ fun Modifier.fadeEdge(
             } else 0f
 
             drawContent()
-            drawFadeEdges(startFade, endFade, direction, position, style)
+            drawFadeEdges(startFade, endFade, direction, position, rememberedStyle)
         }
 }
 

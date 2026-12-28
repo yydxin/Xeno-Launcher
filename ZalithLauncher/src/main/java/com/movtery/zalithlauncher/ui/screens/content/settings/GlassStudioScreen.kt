@@ -32,8 +32,8 @@ import com.movtery.zalithlauncher.ui.glass.GlassFilterChip as FilterChip
 import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassOutlinedButton as OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.movtery.zalithlauncher.ui.glass.GlassSlider as Slider
+import com.movtery.zalithlauncher.ui.glass.GlassSwitch as Switch
 import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.glass.frostedSurface
 import com.movtery.zalithlauncher.ui.glass.glassSurface
@@ -89,12 +89,23 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCa
 fun GlassStudioScreen(
     key: NestedNavKey.Settings,
     settingsScreenKey: TitledNavKey?,
-    mainScreenKey: TitledNavKey?
+    mainScreenKey: TitledNavKey?,
+    embedded: Boolean = false
 ) {
-    BaseScreen(
-        Triple(key, mainScreenKey, false),
-        Triple(NormalNavKey.Settings.GlassStudio, settingsScreenKey, false)
-    ) { isVisible ->
+    if (embedded) {
+        GlassStudioContent(isVisible = true, embedded = true)
+    } else {
+        BaseScreen(
+            Triple(key, mainScreenKey, false),
+            Triple(NormalNavKey.Settings.GlassStudio, settingsScreenKey, false)
+        ) { isVisible ->
+            GlassStudioContent(isVisible = isVisible, embedded = false)
+        }
+    }
+}
+
+@Composable
+private fun GlassStudioContent(isVisible: Boolean, embedded: Boolean) {
         val context = LocalContext.current
         val clipboard = LocalClipboardManager.current
         val tier = if (com.movtery.zalithlauncher.ui.glass.LocalGlassGameRunning.current) GlassTier.FROST
@@ -130,7 +141,7 @@ fun GlassStudioScreen(
         AnimatedColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScrollWithBar(state = rememberScrollState())
+                .then(if (embedded) Modifier else Modifier.verticalScrollWithBar(state = rememberScrollState()))
                 .padding(all = 12.dp),
             isVisible = isVisible
         ) {
@@ -161,19 +172,42 @@ fun GlassStudioScreen(
                             )
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(width = 210.dp, height = 96.dp)
-                            .glassPreview(
-                                backdrop = previewBackdrop,
-                                config = config,
-                                tier = tier,
-                                shape = RoundedCornerShape(config.cornerRadius.dp)
-                            ),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(text = "玻璃预览", style = MaterialTheme.typography.titleMedium)
+                        Box(
+                            modifier = Modifier
+                                .size(width = 210.dp, height = 84.dp)
+                                .glassPreview(
+                                    backdrop = previewBackdrop,
+                                    config = config,
+                                    tier = tier,
+                                    shape = RoundedCornerShape(config.cornerRadius.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "玻璃预览", style = MaterialTheme.typography.titleMedium)
+                        }
+                        // 按钮配方预览（官方 LiquidButton：胶囊形、弱模糊、lens 折射）
+                        Box(
+                            modifier = Modifier
+                                .size(width = 150.dp, height = 44.dp)
+                                .glassPreview(
+                                    backdrop = previewBackdrop,
+                                    config = config.copy(
+                                        blurRadius = config.blurRadius * 0.25f,
+                                        refractionHeight = config.refractionHeight * 0.5f,
+                                        refractionAmount = config.refractionAmount * 0.75f
+                                    ),
+                                    tier = tier,
+                                    shape = RoundedCornerShape(50)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "玻璃按钮", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                     Text(
                         modifier = Modifier
@@ -201,20 +235,32 @@ fun GlassStudioScreen(
                     ) {
                         Text(text = "参数", style = MaterialTheme.typography.titleSmall)
 
-                        ParamSlider("模糊半径", config.blurRadius, 0f..60f, "dp",
+                        ParamSlider("模糊半径", config.blurRadius, 0f..40f, "dp",
                             onChange = { persist(config.copy(blurRadius = it)) })
-                        ParamSlider("折射高度", config.refractionHeight, 0f..80f, "dp",
+                        ParamSlider("折射高度", config.refractionHeight, 0f..64f, "dp",
                             onChange = { persist(config.copy(refractionHeight = it)) })
-                        ParamSlider("折射强度", config.refractionAmount, 0f..1f, "",
+                        ParamSlider("折射量", config.refractionAmount, 0f..96f, "dp",
                             onChange = { persist(config.copy(refractionAmount = it)) })
+                        ParamSlider("鲜艳度（饱和度）", config.saturation, 0f..2.5f, "",
+                            onChange = { persist(config.copy(saturation = it)) })
                         ParamSlider("染色透明度", config.tintAlpha, 0f..1f, "",
                             onChange = { persist(config.copy(tintAlpha = it)) })
-                        ParamSlider("高光强度", config.highlightIntensity, 0f..2f, "",
+                        ParamSlider("玻璃亮度", config.brightness, -0.5f..0.5f, "",
+                            onChange = { persist(config.copy(brightness = it)) })
+                        ParamSlider("高光强度", config.highlightIntensity, 0f..1f, "",
                             onChange = { persist(config.copy(highlightIntensity = it)) })
-                        ParamSlider("阴影半径", config.shadowRadius, 0f..48f, "dp",
+                        ParamSlider("高光宽度", config.borderWidth, 0f..3f, "dp",
+                            onChange = { persist(config.copy(borderWidth = it)) })
+                        ParamSlider("外阴影半径", config.shadowRadius, 0f..64f, "dp",
                             onChange = { persist(config.copy(shadowRadius = it)) })
-                        ParamSlider("圆角", config.cornerRadius, 0f..64f, "dp",
+                        ParamSlider("内阴影半径", config.innerShadowRadius, 0f..64f, "dp",
+                            onChange = { persist(config.copy(innerShadowRadius = it)) })
+                        ParamSlider("内阴影强度", config.innerShadowAlpha, 0f..1f, "",
+                            onChange = { persist(config.copy(innerShadowAlpha = it)) })
+                        ParamSlider("圆角上限", config.cornerRadius, 0f..64f, "dp",
                             onChange = { persist(config.copy(cornerRadius = it)) })
+                        ParamSlider("按压放大", config.pressScale, 1f..1.2f, "",
+                            onChange = { persist(config.copy(pressScale = it)) })
 
                         ToggleRow("色散（边缘彩边）", config.chromaticAberration) {
                             persist(config.copy(chromaticAberration = it))
@@ -224,6 +270,46 @@ fun GlassStudioScreen(
                         }
                         ToggleRow("滚动时降低刷新", config.throttleWhileScrolling) {
                             persist(config.copy(throttleWhileScrolling = it))
+                        }
+                        ToggleRow("悬浮顶栏", AllSettings.glassFloatingTopBar.state) {
+                            AllSettings.glassFloatingTopBar.save(it)
+                        }
+                        ToggleRow("悬浮侧栏", AllSettings.glassFloatingSideBar.state) {
+                            AllSettings.glassFloatingSideBar.save(it)
+                        }
+                        ToggleRow("悬浮栏新样式（实验功能）", AllSettings.glassNavStyleAlh.state) {
+                            AllSettings.glassNavStyleAlh.save(it)
+                        }
+                        ToggleRow("悬浮栏小胶囊", AllSettings.glassNavSmallCapsule.state) {
+                            AllSettings.glassNavSmallCapsule.save(it)
+                        }
+                        ToggleRow("液态玻璃组件", AllSettings.glassLiquidComponents.state) {
+                            AllSettings.glassLiquidComponents.save(it)
+                        }
+                        ToggleRow("关于界面液态玻璃", AllSettings.glassScopeAbout.state) {
+                            AllSettings.glassScopeAbout.save(it)
+                        }
+                        ToggleRow("启动器界面液态玻璃", AllSettings.glassScopeLauncher.state) {
+                            AllSettings.glassScopeLauncher.save(it)
+                        }
+                        ToggleRow("控制设置液态玻璃", AllSettings.glassScopeControl.state) {
+                            AllSettings.glassScopeControl.save(it)
+                        }
+                        ToggleRow("启动器设置液态玻璃", AllSettings.glassScopeLauncherSettings.state) {
+                            AllSettings.glassScopeLauncherSettings.save(it)
+                        }
+                        ToggleRow("悬浮栏按住显示字", AllSettings.glassNavLabelsOnPress.state) {
+                            AllSettings.glassNavLabelsOnPress.save(it)
+                        }
+                        Text(text = "玻璃样式（按钮/拖动条/悬浮栏）", style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("样式一·苹果原味", "样式二·清透", "样式三·厚玻璃").forEachIndexed { index, name ->
+                                FilterChip(
+                                    selected = AllSettings.glassStyle.state == index,
+                                    onClick = { AllSettings.glassStyle.save(index) },
+                                    label = { Text(name) }
+                                )
+                            }
                         }
                     }
                 }
@@ -385,13 +471,12 @@ fun GlassStudioScreen(
                         DiagLine("开销估算", costEstimate(config, tier))
                         DiagLine(
                             "参数摘要",
-                            "blur=${config.blurRadius.toInt()} 折射=${config.refractionHeight.toInt()}/${String.format("%.2f", config.refractionAmount)} 染色=${String.format("%.2f", config.tintAlpha)}"
+                            "blur=${config.blurRadius.toInt()}dp 折射=${config.refractionHeight.toInt()}/${config.refractionAmount.toInt()}dp 鲜艳度=${String.format("%.2f", config.saturation)} 染色=${String.format("%.2f", config.tintAlpha)}"
                         )
                     }
                 }
             }
         }
-    }
 }
 
 @Composable

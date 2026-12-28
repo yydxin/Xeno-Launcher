@@ -19,7 +19,8 @@
 package com.movtery.zalithlauncher.setting.unit
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,13 +45,27 @@ abstract class AbstractSettingUnit<V>(
         get() = _flow.value
 
     /**
+     * Compose 快照状态，与 [_flow] 同步。
+     * 1.0.32 流畅度优化：以前 [state] 每次读取都 collectAsStateWithLifecycle，
+     * 设置页/玻璃组件几百处读取 = 几百个 Flow 收集 + 生命周期观察者，
+     * 滚动重组时开销明显。改快照后读取只是订阅一个状态，值变化照常触发重组，
+     * 设置的存储键、默认值、保存逻辑全不变。
+     */
+    private val _snapshot: Lazy<MutableState<V>> = lazy {
+        mutableStateOf(_flow.value.value)
+    }
+
+    /**
      * 可观察的状态
      */
     val state: V
-        @Composable get() = _flow.value.collectAsStateWithLifecycle().value
+        @Composable get() = _snapshot.value.value
 
     private fun setStateInternal(value: V) {
         _flow.value.value = value
+        if (_snapshot.isInitialized()) {
+            _snapshot.value.value = value
+        }
     }
 
     /**
@@ -79,6 +94,9 @@ abstract class AbstractSettingUnit<V>(
         }
         val flow = _flow.value
         flow.value = readValue()
+        if (_snapshot.isInitialized()) {
+            _snapshot.value.value = flow.value
+        }
         return flow.value
     }
 
