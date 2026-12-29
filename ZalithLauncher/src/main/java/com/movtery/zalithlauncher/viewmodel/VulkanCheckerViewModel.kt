@@ -24,7 +24,6 @@ import com.movtery.zalithlauncher.game.plugin.driver.Driver
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.launcherMMKV
 import com.movtery.zalithlauncher.ui.vulkan_checker.VCOperation
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.VulkanCapabilities
@@ -45,9 +44,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 private const val TAG = "VulkanCheckerViewModel"
-private const val KEY_VULKAN_CHECK_RECORD = "vulkanCheckRecord"
 
 @Keep
 data class VulkanCheckRecord(
@@ -180,7 +179,7 @@ class VulkanCheckerViewModel: ViewModel() {
     }
 
     private fun loadRecord(): VulkanCheckRecord? {
-        val json = launcherMMKV().getString(KEY_VULKAN_CHECK_RECORD, null) ?: return null
+        val json = RuntimeStateSettingSpecs.vulkanCheckRecord.read() ?: return null
         return runCatching {
             GSON.fromJson(json, VulkanCheckRecord::class.java)
         }.onFailure { e ->
@@ -190,9 +189,7 @@ class VulkanCheckerViewModel: ViewModel() {
 
     private fun saveRecord(record: VulkanCheckRecord) {
         runCatching {
-            launcherMMKV()
-                .putString(KEY_VULKAN_CHECK_RECORD, GSON.toJson(record))
-                .apply()
+            RuntimeStateSettingSpecs.vulkanCheckRecord.write(GSON.toJson(record))
         }.onFailure { e ->
             Logger.warning(TAG, "Failed to save vulkan check record", e)
         }

@@ -352,7 +352,7 @@ class ContentManagerTest {
         assertTrue(b.delete())
         manager.removeAllByFile(listOf(File(dir, "a.jar"), File(dir, "b.jar")))
 
-        assertEquals(listOf("c.jar"), manager.filteredNames())
+        manager.awaitFilteredNames(listOf("c.jar"))
         assertEquals(setOf("c.jar"), manager.selected.value.map { it.file.name }.toSet())
     }
 

@@ -80,9 +80,10 @@ object XenoUpdateChecker {
             // API 失败时走网页 302 回退
             if (e.kind == XenoUpdateException.Kind.RATE_LIMIT ||
                 e.kind == XenoUpdateException.Kind.NETWORK ||
-                e.kind == XenoUpdateException.Kind.SERVER
+                e.kind == XenoUpdateException.Kind.SERVER ||
+                e.kind == XenoUpdateException.Kind.PARSE
             ) {
-                fallbackRelease(includePrerelease, mirrorPrefix)?.let { return it }
+                fallbackRelease(currentVersion, mirrorPrefix)?.let { return it }
             }
             throw e
         }
@@ -150,7 +151,7 @@ object XenoUpdateChecker {
         return XenoRelease(tag, version, body, pre, published, assets)
     }
 
-    private fun fallbackRelease(includePrerelease: Boolean, mirrorPrefix: String?): XenoUpdateInfo? {
+    private fun fallbackRelease(currentVersion: String, mirrorPrefix: String?): XenoUpdateInfo? {
         val redirectClient = client.newBuilder().followRedirects(false).build()
         val request = Request.Builder()
             .url(WEB_LATEST)
@@ -172,14 +173,14 @@ object XenoUpdateChecker {
                 .ifBlank { location.trimEnd('/').substringAfterLast("/", "") }
             val version = normalizeVersion(tag)
             if (version.isBlank()) throw XenoUpdateException("无法从 GitHub 跳转解析版本号", XenoUpdateException.Kind.PARSE)
-            if (semverCompare(version, BuildConfig.VERSION_NAME) <= 0) return null
+            if (semverCompare(version, currentVersion) <= 0) return null
             // 页面回退拿不到资产列表，按发布工作流的命名约定拼装
             val apkName = "XenoLauncher-$version-${currentAbi()}.apk"
             val base = "$DOWNLOAD_BASE/$tag"
             val apk = XenoAsset(apkName, prefixUrl("$base/$apkName", mirrorPrefix))
             val sums = XenoAsset("SHA256SUMS.txt", prefixUrl("$base/SHA256SUMS.txt", mirrorPrefix))
             val release = XenoRelease(tag, version, "", false, "", listOf(apk, sums))
-            return XenoUpdateInfo(BuildConfig.VERSION_NAME, release, apk, sums)
+            return XenoUpdateInfo(currentVersion, release, apk, sums)
         }
     }
 
@@ -267,8 +268,10 @@ object XenoUpdateChecker {
     }
 
     private fun splitPre(v: String): Pair<String, String?> {
-        val idx = v.indexOf('-')
-        return if (idx < 0) v to null else v.substring(0, idx) to v.substring(idx + 1)
+        // SemVer 构建元数据（+ 之后）不参与优先级比较
+        val core = v.substringBefore('+')
+        val idx = core.indexOf('-')
+        return if (idx < 0) core to null else core.substring(0, idx) to core.substring(idx + 1)
     }
 
     private fun comparePre(a: String, b: String): Int {

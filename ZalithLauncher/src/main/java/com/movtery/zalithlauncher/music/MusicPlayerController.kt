@@ -16,7 +16,6 @@ package com.movtery.zalithlauncher.music
 
 import android.content.Context
 import android.app.ActivityManager
-import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,7 +25,6 @@ import androidx.compose.runtime.setValue
 import com.movtery.zalithlauncher.music.playback.MusicPlaybackClient
 import com.movtery.zalithlauncher.music.playback.PlaybackContract
 import com.movtery.zalithlauncher.music.playback.PlaybackSnapshot
-import com.movtery.zalithlauncher.music.playback.PlaybackTrack
 import com.movtery.zalithlauncher.utils.CrashLog
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -37,7 +35,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import me.sorihiko.dango.DangoMusic
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.music.AudioQuality
@@ -46,9 +43,7 @@ import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
 import me.sorihiko.dango.music.PlaybackQuality
 import java.io.File
-import org.json.JSONArray
-import org.json.JSONObject
-import kotlin.random.Random
+import com.movtery.zalithlauncher.setting.catalog.MusicSettingSpecs
 
 enum class MusicPlayMode { SEQUENCE, SHUFFLE, REPEAT_ONE }
 
@@ -66,7 +61,7 @@ enum class MusicPlayMode { SEQUENCE, SHUFFLE, REPEAT_ONE }
  */
 object MusicPlayerController {
     // 播放器协程异常兜底：任何未捕获异常只记日志+提示，不崩进程
-    private val scope = CoroutineScope(
+    internal val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, error ->
             if (error !is CancellationException) {
                 CrashLog.breadcrumb("player coroutine error: ${error.javaClass.simpleName}")
@@ -76,48 +71,48 @@ object MusicPlayerController {
             }
         }
     )
-    private var client: MusicPlaybackClient? = null
+    internal var client: MusicPlaybackClient? = null
     private var ticker: Job? = null
-    private var loadJob: Job? = null
-    private var lyricsJob: Job? = null
-    private var snapshotFallbackJob: Job? = null
+    internal var loadJob: Job? = null
+    internal var lyricsJob: Job? = null
+    internal var snapshotFallbackJob: Job? = null
 
     /**
      * 切歌代次：每次 loadTrack 自增。异步取播放地址/歌词回来时只认最新代次，
      * 快速连点、切歌、拖动进度时旧请求的结果直接丢弃。
      */
-    private var generation = 0
+    internal var generation = 0
 
     /** 当前曲目是否已发给播放服务（seek/pause/resume 可直接下发） */
-    private var mediaReady = false
+    internal var mediaReady = false
 
     /**
      * 是否已启动/绑定 :music 服务。默认 false：打开播放器只恢复队列 UI，
      * 不拉起音乐进程占内存；用户真正点播放时才绑定。
      * 服务暂停满 1 分钟自释放后回到 false。
      */
-    private var serviceBound = false
+    internal var serviceBound = false
 
     /** 服务当前应播放的曲目 key，旧曲目的快照/结束/错误事件直接忽略 */
-    private var expectedTrackKey: String? = null
+    internal var expectedTrackKey: String? = null
 
     /** 加载期间用户拖动进度条的目标位置，地址就绪后应用 */
-    private var pendingSeekMs: Long? = null
+    internal var pendingSeekMs: Long? = null
 
     /** 加载期间用户是否想播放（加载完成后按这个意图决定 autoplay） */
-    private var wantPlay = true
+    internal var wantPlay = true
 
     /** init 后等待服务首个快照做状态对账（接回正在播的曲目或重新取址恢复） */
-    private var awaitingFirstSnapshot = false
-    private var pendingRestorePositionMs = 0L
-    private var pendingRestoreWasPlaying = false
+    internal var awaitingFirstSnapshot = false
+    internal var pendingRestorePositionMs = 0L
+    internal var pendingRestoreWasPlaying = false
 
     /** 是否接回了服务里已有的曲目（其直链可能过期，报错时先重新取址重试一次） */
-    private var adoptedServiceTrack = false
-    private var retriedResolveAfterAdopt = false
+    internal var adoptedServiceTrack = false
+    internal var retriedResolveAfterAdopt = false
 
     /** 接回/恢复后给服务留的启动宽限期，期内不把“未播放”误判为直链失效 */
-    private var inactiveRetryNotBeforeMs = 0L
+    internal var inactiveRetryNotBeforeMs = 0L
 
     /** 歌词是否可见（歌词页/灵动岛歌词）：可见才 30fps 逐字刷新，关掉降到 2fps */
     @Volatile var lyricsVisible: Boolean = false
@@ -142,26 +137,26 @@ object MusicPlayerController {
     var source by mutableStateOf(MusicSource.NETEASE)
 
     var queue by mutableStateOf<List<NeteaseTrack>>(emptyList())
-        private set
+        internal set
     var queueIndex by mutableIntStateOf(-1)
-        private set
+        internal set
     val currentTrack: NeteaseTrack? get() = queue.getOrNull(queueIndex)
 
     var isPlaying by mutableStateOf(false)
-        private set
+        internal set
     var isBuffering by mutableStateOf(false)
-        private set
+        internal set
     var positionMs by mutableLongStateOf(0L)
-        private set
+        internal set
     var durationMs by mutableLongStateOf(0L)
-        private set
+        internal set
     var playMode by mutableStateOf(MusicPlayMode.SEQUENCE)
-        private set
+        internal set
     var lyrics by mutableStateOf<Lyrics?>(null)
-        private set
+        internal set
     var errorMessage by mutableStateOf<String?>(null)
     var trialOnly by mutableStateOf(false)
-        private set
+        internal set
 
     /** 灵动岛悬浮窗是否显示（播放器设置里可关，持久化；关闭后后台继续播放） */
     var islandEnabled by mutableStateOf(true)
@@ -192,10 +187,10 @@ object MusicPlayerController {
     private var uiPrefsLoaded = false
 
     /** 连续失败跳过计数，防止整张歌单都播不了时无限跳 */
-    private var consecutiveFailures = 0
+    internal var consecutiveFailures = 0
 
     private val initLock = Any()
-    @Volatile private var appContextRef: Context? = null
+    @Volatile internal var appContextRef: Context? = null
     @Volatile private var lastSaveMs = 0L
     @Volatile private var crashGuardInstalled = false
     @Volatile private var trimCallbackRegistered = false
@@ -229,56 +224,24 @@ object MusicPlayerController {
         }
     }
 
-    // 坏数据自愈：prefs 里存的类型与读取类型不一致时删掉坏 key 用默认值，
-    // 避免每次重启首次打开必崩且永远自愈不了
-    private fun SharedPreferences.safeString(key: String): String? =
-        try {
-            getString(key, null)
-        } catch (e: ClassCastException) {
-            runCatching { edit().remove(key).apply() }
-            null
-        }
-
-    private fun SharedPreferences.safeBoolean(key: String, default: Boolean): Boolean =
-        try {
-            getBoolean(key, default)
-        } catch (e: ClassCastException) {
-            runCatching { edit().remove(key).apply() }
-            default
-        }
-
-    private fun SharedPreferences.safeFloat(key: String, default: Float): Float =
-        try {
-            getFloat(key, default)
-        } catch (e: ClassCastException) {
-            runCatching { edit().remove(key).apply() }
-            default
-        }
-
     /**
      * 只读悬浮窗相关的界面设置（灵动岛开关/大小、播放器窗口大小）。
      * 悬浮窗可能在播放器完整 init 之前就先组合出来，所以单独提供轻量加载，
      * 不启动音源/播放服务；init() 里也会同步同一份值。
+     * 读写统一走 MusicSettingSpecs（key/默认值与 1.0.34 一致，坏数据自愈在规格层）。
      */
     fun loadUiPrefs(context: Context) {
         if (uiPrefsLoaded) return
         uiPrefsLoaded = true
         runCatching {
-            val prefs = context.applicationContext
-                .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            islandEnabled = prefs.safeBoolean("island_enabled", true)
-            islandLyricsEnabled = prefs.safeBoolean("island_lyrics", true)
-            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
-            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
-            islandDragEnabled = prefs.safeBoolean("island_drag", true)
-            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
-            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
-            uiPrefsLoaded = true
-            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
-            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
-            islandDragEnabled = prefs.safeBoolean("island_drag", true)
-            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
-            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
+            val appContext = context.applicationContext
+            islandEnabled = MusicSettingSpecs.islandEnabled.read(appContext)
+            islandLyricsEnabled = MusicSettingSpecs.islandLyricsEnabled.read(appContext)
+            islandScale = MusicSettingSpecs.islandScale.read(appContext).coerceIn(0.2f, 1f)
+            overlayScale = MusicSettingSpecs.overlayScale.read(appContext).coerceIn(0.6f, 1f)
+            islandDragEnabled = MusicSettingSpecs.islandDragEnabled.read(appContext)
+            islandOffsetX = MusicSettingSpecs.islandOffsetX.read(appContext).coerceIn(-400f, 400f)
+            islandOffsetY = MusicSettingSpecs.islandOffsetY.read(appContext).coerceIn(-10f, 340f)
         }
     }
 
@@ -322,23 +285,22 @@ object MusicPlayerController {
             }
             // 登录凭证只存应用私有目录
             DangoMusic.init(File(appContext.filesDir, "dango_music"))
-            val prefs = appContext.getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            source = MusicSource.entries.firstOrNull { it.key == prefs.safeString("source") }
+            source = MusicSource.entries.firstOrNull { it.key == MusicSettingSpecs.source.read(appContext) }
                 ?: MusicSource.NETEASE
             MusicSources.selected = source
             PlaybackQuality.default = AudioQuality.entries.firstOrNull {
-                it.name == prefs.safeString("quality")
+                it.name == MusicSettingSpecs.quality.read(appContext)
             } ?: AudioQuality.HIGH
             playMode = MusicPlayMode.entries.firstOrNull {
-                it.name == prefs.safeString("play_mode")
+                it.name == MusicSettingSpecs.playMode.read(appContext)
             } ?: MusicPlayMode.SEQUENCE
-            islandEnabled = prefs.safeBoolean("island_enabled", true)
-            islandLyricsEnabled = prefs.safeBoolean("island_lyrics", true)
-            islandScale = prefs.safeFloat("island_scale", 1f).coerceIn(0.2f, 1f)
-            overlayScale = prefs.safeFloat("overlay_scale", 1f).coerceIn(0.6f, 1f)
-            islandDragEnabled = prefs.safeBoolean("island_drag", true)
-            islandOffsetX = prefs.safeFloat("island_offset_x", 0f).coerceIn(-400f, 400f)
-            islandOffsetY = prefs.safeFloat("island_offset_y", 0f).coerceIn(-10f, 340f)
+            islandEnabled = MusicSettingSpecs.islandEnabled.read(appContext)
+            islandLyricsEnabled = MusicSettingSpecs.islandLyricsEnabled.read(appContext)
+            islandScale = MusicSettingSpecs.islandScale.read(appContext).coerceIn(0.2f, 1f)
+            overlayScale = MusicSettingSpecs.overlayScale.read(appContext).coerceIn(0.6f, 1f)
+            islandDragEnabled = MusicSettingSpecs.islandDragEnabled.read(appContext)
+            islandOffsetX = MusicSettingSpecs.islandOffsetX.read(appContext).coerceIn(-400f, 400f)
+            islandOffsetY = MusicSettingSpecs.islandOffsetY.read(appContext).coerceIn(-10f, 340f)
             uiPrefsLoaded = true
 
             val playbackClient = MusicPlaybackClient(
@@ -407,7 +369,7 @@ object MusicPlayerController {
     }
 
     /** 用户真正要播放时才启动并绑定 :music 服务（懒启动，不播放不占内存）。 */
-    private fun ensureServiceBound() {
+    internal fun ensureServiceBound() {
         val playbackClient = client ?: return
         if (serviceBound) return
         serviceBound = true
@@ -488,10 +450,10 @@ object MusicPlayerController {
         }
     }
 
-    private fun isAtTrackEnd(): Boolean =
+    internal fun isAtTrackEnd(): Boolean =
         durationMs > 1000L && positionMs >= durationMs - 500L
 
-    private fun setAnchor(position: Long) {
+    internal fun setAnchor(position: Long) {
         anchorPositionMs = position.coerceAtLeast(0L)
         anchorElapsedMs = SystemClock.elapsedRealtime()
         positionMs = anchorPositionMs
@@ -569,17 +531,13 @@ object MusicPlayerController {
         errorMessage = null
         source = newSource
         MusicSources.selected = newSource
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putString("source", newSource.key).apply()
+        MusicSettingSpecs.source.write(context, newSource.key)
     }
 
     fun selectQuality(context: Context, quality: AudioQuality) {
         PlaybackQuality.default = quality
         PlaybackQuality.override = null
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putString("quality", quality.name).apply()
+        MusicSettingSpecs.quality.write(context, quality.name)
     }
 
     fun cyclePlayMode(context: Context) {
@@ -588,9 +546,7 @@ object MusicPlayerController {
             MusicPlayMode.SHUFFLE -> MusicPlayMode.REPEAT_ONE
             MusicPlayMode.REPEAT_ONE -> MusicPlayMode.SEQUENCE
         }
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putString("play_mode", playMode.name).apply()
+        MusicSettingSpecs.playMode.write(context, playMode.name)
         syncPlayModeToService()
     }
 
@@ -609,32 +565,24 @@ object MusicPlayerController {
 
     fun setIslandEnabled(context: Context, enabled: Boolean) {
         islandEnabled = enabled
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putBoolean("island_enabled", enabled).apply()
+        MusicSettingSpecs.islandEnabled.write(context, enabled)
     }
 
     fun setIslandLyricsEnabled(context: Context, enabled: Boolean) {
         islandLyricsEnabled = enabled
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putBoolean("island_lyrics", enabled).apply()
+        MusicSettingSpecs.islandLyricsEnabled.write(context, enabled)
     }
 
     /** 调整游戏内音乐悬浮窗（灵动岛胶囊）大小，立即生效并持久化 */
     fun setIslandScale(context: Context, scale: Float) {
         val clamped = scale.coerceIn(0.2f, 1f)
         islandScale = clamped
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putFloat("island_scale", clamped).apply()
+        MusicSettingSpecs.islandScale.write(context, clamped)
     }
 
     fun setIslandDragEnabled(context: Context, enabled: Boolean) {
         islandDragEnabled = enabled
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putBoolean("island_drag", enabled).apply()
+        MusicSettingSpecs.islandDragEnabled.write(context, enabled)
     }
 
     /** 拖动中实时移动悬浮窗（dp），钳制在屏幕大致范围内不让它拖丢 */
@@ -645,12 +593,8 @@ object MusicPlayerController {
 
     /** 松手后保存悬浮窗位置 */
     fun saveIslandOffset(context: Context) {
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit()
-            .putFloat("island_offset_x", islandOffsetX)
-            .putFloat("island_offset_y", islandOffsetY)
-            .apply()
+        MusicSettingSpecs.islandOffsetX.write(context, islandOffsetX)
+        MusicSettingSpecs.islandOffsetY.write(context, islandOffsetY)
     }
 
     /** 把悬浮窗放回顶部居中 */
@@ -664,413 +608,6 @@ object MusicPlayerController {
     fun setOverlayScale(context: Context, scale: Float) {
         val clamped = scale.coerceIn(0.6f, 1f)
         overlayScale = clamped
-        context.applicationContext
-            .getSharedPreferences("dango_music", Context.MODE_PRIVATE)
-            .edit().putFloat("overlay_scale", clamped).apply()
-    }
-
-    /** 用一列歌曲替换队列并从 [index] 开始播放 */
-    fun playQueue(tracks: List<NeteaseTrack>, index: Int) {
-        CrashLog.breadcrumb("play queue size=${tracks.size} index=$index source=${tracks.getOrNull(index)?.source?.key}")
-        if (tracks.isEmpty()) return
-        awaitingFirstSnapshot = false
-        snapshotFallbackJob?.cancel()
-        queue = tracks
-        consecutiveFailures = 0
-        playAt(index.coerceIn(0, tracks.lastIndex))
-    }
-
-    fun playAt(index: Int) {
-        val track = queue.getOrNull(index) ?: return
-        if (index == queueIndex && currentTrack != null) {
-            // 点正在播/正在加载的同一首：不重复加载
-            if (isPlaying || loadJob?.isActive == true) return
-            if (mediaReady && !isAtTrackEnd()) {
-                wantPlay = true
-                ensureServiceBound()
-                inactiveRetryNotBeforeMs = SystemClock.elapsedRealtime() + 2000L
-                client?.resume()
-                return
-            }
-        }
-        queueIndex = index
-        loadTrack(track)
-    }
-
-    /** 加入队列末尾（队列为空时直接播放） */
-    fun addToQueue(track: NeteaseTrack) {
-        if (queue.isEmpty()) {
-            playQueue(listOf(track), 0)
-        } else {
-            queue = queue + track
-        }
-    }
-
-    /** 下一首播放 */
-    fun playNext(track: NeteaseTrack) {
-        if (queue.isEmpty()) {
-            playQueue(listOf(track), 0)
-        } else {
-            val insertAt = (queueIndex + 1).coerceIn(0, queue.size)
-            queue = queue.toMutableList().apply { add(insertAt, track) }
-        }
-    }
-
-    fun removeFromQueue(index: Int) {
-        if (index !in queue.indices) return
-        val wasCurrent = index == queueIndex
-        queue = queue.toMutableList().apply { removeAt(index) }
-        when {
-            queue.isEmpty() -> stop()
-            wasCurrent -> {
-                // 当前歌被移出：强制加载顶替上来的歌（playAt 会把同下标误判为同一首）
-                queueIndex = -1
-                playAt(index.coerceAtMost(queue.lastIndex))
-            }
-            index < queueIndex -> queueIndex -= 1
-        }
-    }
-
-    fun clearQueue() {
-        stop()
-        queue = emptyList()
-        queueIndex = -1
-    }
-
-    /**
-     * 取址在本进程（音源账号逻辑不跨进程），拿到直链+请求头后发给 :music 服务播放。
-     */
-    private fun loadTrack(track: NeteaseTrack, resumePositionMs: Long = 0L, autoPlay: Boolean = true) {
-        CrashLog.breadcrumb("load track source=${track.source.key}")
-        runCatching { savePlaybackState() }
-        val playbackClient = client ?: return
-        ensureServiceBound()
-        val gen = ++generation
-        loadJob?.cancel()
-        lyricsJob?.cancel()
-        errorMessage = null
-        trialOnly = false
-        lyrics = null
-        setAnchor(resumePositionMs)
-        durationMs = track.durationMs
-        isBuffering = true
-        mediaReady = false
-        adoptedServiceTrack = false
-        expectedTrackKey = track.key
-        pendingSeekMs = resumePositionMs.takeIf { it > 3000 }
-        wantPlay = autoPlay
-        // 先暂停服务里的上一首，等新地址拿到后一次性替换
-        runCatching { playbackClient.pause() }
-        loadJob = scope.launch {
-            val songUrl = withContext(Dispatchers.IO) {
-                runCatching { MusicSources.api(track.source).songUrl(track) }
-                    .onFailure { Logger.warning("DangoMusic", "songUrl failed: ${it.javaClass.simpleName}") }
-                    .getOrNull()
-            }
-            // 加载期间用户已经切歌/清空队列：旧结果丢弃
-            if (gen != generation) return@launch
-            if (songUrl == null || songUrl.url.isBlank()) {
-                isBuffering = false
-                onTrackFailed("无法获取播放地址（可能需要登录或会员）")
-                return@launch
-            }
-            trialOnly = songUrl.trialOnly
-            val startPosition = pendingSeekMs ?: resumePositionMs
-            pendingSeekMs = null
-            playbackClient.play(
-                queue = listOf(
-                    PlaybackTrack(
-                        id = track.key,
-                        uri = songUrl.url,
-                        title = track.name,
-                        artist = track.artists.joinToString(" / "),
-                        durationMs = track.durationMs,
-                        headersJson = if (songUrl.headers.isEmpty()) {
-                            ""
-                        } else {
-                            JSONObject(songUrl.headers).toString()
-                        }
-                    )
-                ),
-                index = 0,
-                positionMs = startPosition,
-                autoplay = wantPlay
-            )
-            mediaReady = true
-            setAnchor(startPosition)
-            loadLyrics(track, gen)
-        }
-    }
-
-    private fun loadLyrics(track: NeteaseTrack, gen: Int) {
-        if (!lyricsVisible) return
-        lyricsJob?.cancel()
-        lyricsJob = scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                runCatching { MusicSources.api(track.source).lyrics(track) }.getOrNull()
-            }
-            if (gen == generation) lyrics = loaded
-        }
-    }
-
-    private fun onTrackFailed(message: String) {
-        consecutiveFailures++
-        if (consecutiveFailures >= 5 || queue.size <= 1) {
-            errorMessage = message
-            isPlaying = false
-            isBuffering = false
-            consecutiveFailures = 0
-            return
-        }
-        errorMessage = message
-        next(manual = false)
-    }
-
-    private fun onTrackEnded() {
-        when (playMode) {
-            MusicPlayMode.REPEAT_ONE -> {
-                if (mediaReady) {
-                    setAnchor(0L)
-                    client?.seekTo(0L)
-                    client?.resume()
-                } else {
-                    currentTrack?.let { loadTrack(it) }
-                }
-            }
-            else -> next(manual = false)
-        }
-    }
-
-    fun togglePlayPause() {
-        CrashLog.breadcrumb("toggle play/pause playing=$isPlaying")
-        val playbackClient = client ?: return
-        if (currentTrack == null) {
-            if (queue.isNotEmpty()) playAt(0)
-            return
-        }
-        if (loadJob?.isActive == true) {
-            // 还在取播放地址：只记意图，加载完成后生效
-            wantPlay = !wantPlay
-            return
-        }
-        runCatching {
-            if (isPlaying) {
-                wantPlay = false
-                if (serviceBound) playbackClient.pause()
-                isPlaying = false
-                setAnchor(positionMs)
-                runCatching { savePlaybackState() }
-            } else {
-                wantPlay = true
-                if (mediaReady && !isAtTrackEnd()) {
-                    ensureServiceBound()
-                    inactiveRetryNotBeforeMs = SystemClock.elapsedRealtime() + 2000L
-                    playbackClient.resume()
-                } else {
-                    // 未装载或已播完：重新取址加载（播完时从头开始）
-                    val resumeAt = if (isAtTrackEnd()) 0L else positionMs
-                    currentTrack?.let { loadTrack(it, resumePositionMs = resumeAt) }
-                }
-            }
-        }
-    }
-
-    fun next(manual: Boolean = true) {
-        CrashLog.breadcrumb("next manual=$manual")
-        if (queue.isEmpty()) return
-        if (manual) consecutiveFailures = 0
-        val nextIndex = when (playMode) {
-            MusicPlayMode.SHUFFLE -> {
-                if (queue.size == 1) 0
-                else {
-                    var candidate = Random.nextInt(queue.size)
-                    if (candidate == queueIndex) candidate = (candidate + 1) % queue.size
-                    candidate
-                }
-            }
-            else -> {
-                if (queueIndex >= queue.lastIndex) {
-                    if (manual) 0 else {
-                        // 顺序播放到队尾自动停止
-                        isPlaying = false
-                        isBuffering = false
-                        if (serviceBound) client?.pause()
-                        return
-                    }
-                } else queueIndex + 1
-            }
-        }
-        // 自动切歌时 playAt 的同下标保护不能挡住队尾回绕等情况
-        if (nextIndex == queueIndex) {
-            queueIndex = -1
-        }
-        playAt(nextIndex)
-    }
-
-    fun previous() {
-        CrashLog.breadcrumb("previous")
-        if (queue.isEmpty()) return
-        consecutiveFailures = 0
-        // 播放超过 3 秒时先回到本首开头
-        if (positionMs > 3000) {
-            seekTo(0)
-            return
-        }
-        val prevIndex = if (queueIndex <= 0) queue.lastIndex else queueIndex - 1
-        if (prevIndex == queueIndex) queueIndex = -1
-        playAt(prevIndex)
-    }
-
-    fun seekTo(ms: Long) {
-        CrashLog.breadcrumb("seek to ${ms}ms")
-        if (currentTrack == null) return
-        var target = ms.coerceAtLeast(0L)
-        if (durationMs > 1000) target = target.coerceAtMost(durationMs - 300)
-        setAnchor(target)
-        if (!mediaReady || loadJob?.isActive == true) {
-            // 还没发给服务（切歌取址中拖动）：先记下，发送时作为起始位置
-            pendingSeekMs = target
-            return
-        }
-        if (serviceBound) runCatching { client?.seekTo(target) }
-        runCatching { savePlaybackState() }
-    }
-
-    // ---- 播放记忆（全局保存，不按存档/版本隔离） ----
-
-    private fun stateFile(): File? = appContextRef?.let {
-        File(File(it.filesDir, "dango_music"), "playback_state.json")
-    }
-
-    /** 保存音源/队列/当前歌/进度/播放状态/模式。坏数据防护在恢复侧。 */
-    fun savePlaybackState() {
-        val file = stateFile() ?: return
-        if (queue.isEmpty() || queueIndex !in queue.indices) return
-        val json = JSONObject().apply {
-            put("version", 1)
-            put("source", source.key)
-            put("index", queueIndex)
-            put("positionMs", positionMs.coerceAtLeast(0L))
-            put("wasPlaying", isPlaying || wantPlay)
-            put("playMode", playMode.name)
-            put("quality", PlaybackQuality.default.name)
-            put("savedAt", System.currentTimeMillis())
-            put("queue", JSONArray().apply {
-                queue.take(500).forEach { track ->
-                    put(JSONObject().apply {
-                        put("id", track.id)
-                        put("name", track.name.take(300))
-                        put("artists", JSONArray(track.artists.take(20)))
-                        put("artistIds", JSONArray(track.artistIds.take(20)))
-                        put("durationMs", track.durationMs)
-                        put("coverUrl", track.coverUrl.take(1000))
-                        put("source", track.source.key)
-                        put("nativeId", track.nativeId.take(300))
-                        put("mediaId", track.mediaId.take(300))
-                        put("albumId", track.albumId.take(300))
-                        put("albumName", track.albumName.take(300))
-                        put("albumAudioId", track.albumAudioId.take(300))
-                        put("cloud", track.cloud)
-                        put("cloudId", track.cloudId)
-                        put("sourceSongId", track.sourceSongId)
-                    })
-                }
-            })
-        }
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "playback_state.json.tmp")
-            tmp.writeText(json.toString())
-            if (!tmp.renameTo(file)) {
-                file.writeText(json.toString())
-                tmp.delete()
-            }
-        }
-    }
-
-    /**
-     * 恢复上次队列与当前歌。先只恢复队列状态，等服务首个快照对账：
-     * 服务里正是这首就直接接回，否则重新取址（旧链接可能过期）。
-     * 快照迟迟不来（服务异常）时超时兜底重新取址。坏数据直接放弃不崩。
-     */
-    private fun restorePlaybackState() {
-        if (queue.isNotEmpty()) return
-        val file = stateFile() ?: return
-        if (!file.isFile || file.length() > 2_000_000) return
-        val json = JSONObject(file.readText())
-        val array = json.optJSONArray("queue") ?: return
-        val tracks = mutableListOf<NeteaseTrack>()
-        for (i in 0 until minOf(array.length(), 500)) {
-            val o = array.optJSONObject(i) ?: continue
-            val trackSource = MusicSource.entries.firstOrNull {
-                it.key == o.optString("source")
-            } ?: continue
-            val name = o.optString("name").take(300)
-            val nativeId = o.optString("nativeId").take(300)
-            if (name.isBlank() || nativeId.isBlank()) continue
-            fun stringList(key: String): List<String> {
-                val arr = o.optJSONArray(key) ?: return emptyList()
-                return (0 until minOf(arr.length(), 20)).mapNotNull {
-                    arr.optString(it).takeIf { v -> v.isNotBlank() }?.take(300)
-                }
-            }
-            tracks += NeteaseTrack(
-                id = o.optLong("id"),
-                name = name,
-                artists = stringList("artists"),
-                durationMs = o.optLong("durationMs").coerceIn(0L, 7_200_000L),
-                coverUrl = o.optString("coverUrl").take(1000),
-                source = trackSource,
-                nativeId = nativeId,
-                mediaId = o.optString("mediaId").ifBlank { nativeId }.take(300),
-                albumId = o.optString("albumId").take(300)
-            ).apply {
-                artistIds = stringList("artistIds")
-                albumName = o.optString("albumName").take(300)
-                albumAudioId = o.optString("albumAudioId").take(300)
-                cloud = o.optBoolean("cloud")
-                cloudId = o.optLong("cloudId")
-                sourceSongId = o.optLong("sourceSongId")
-            }
-        }
-        if (tracks.isEmpty()) return
-        val index = json.optInt("index", 0).coerceIn(0, tracks.lastIndex)
-        val position = json.optLong("positionMs").coerceIn(0L, 7_200_000L)
-        val wasPlaying = json.optBoolean("wasPlaying", false)
-        MusicPlayMode.entries.firstOrNull { it.name == json.optString("playMode") }
-            ?.let { playMode = it }
-        AudioQuality.entries.firstOrNull { it.name == json.optString("quality") }
-            ?.let { PlaybackQuality.default = it }
-        queue = tracks
-        queueIndex = index
-        durationMs = tracks[index].durationMs
-        setAnchor(position)
-        // 默认关：只恢复队列和进度，不自动播放、不启动音乐进程；
-        // 用户点播放后从保存进度续播
-        wantPlay = false
-        isPlaying = false
-        isBuffering = false
-        mediaReady = false
-        pendingRestorePositionMs = position
-        pendingRestoreWasPlaying = false
-        awaitingFirstSnapshot = false
-        CrashLog.breadcrumb(
-            "restore playback queue=${tracks.size} index=$index wasPlaying=$wasPlaying (default paused)"
-        )
-    }
-
-    fun stop() {
-        generation++
-        loadJob?.cancel()
-        lyricsJob?.cancel()
-        snapshotFallbackJob?.cancel()
-        awaitingFirstSnapshot = false
-        mediaReady = false
-        expectedTrackKey = null
-        pendingSeekMs = null
-        if (serviceBound) runCatching { client?.stop() }
-        isPlaying = false
-        isBuffering = false
-        setAnchor(0L)
+        MusicSettingSpecs.overlayScale.write(context, clamped)
     }
 }

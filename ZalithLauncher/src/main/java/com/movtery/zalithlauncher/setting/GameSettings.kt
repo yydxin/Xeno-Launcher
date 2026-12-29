@@ -18,67 +18,26 @@
 
 package com.movtery.zalithlauncher.setting
 
-import com.movtery.zalithlauncher.BuildKeys
-import com.movtery.zalithlauncher.setting.enums.JvmGcProfile
+import com.movtery.zalithlauncher.setting.catalog.GameSettingSpecs
 
+/**
+ * GameSettings 的对外引用入口。
+ *
+ * 所有 key、默认值、类型、取值范围与所属页面统一定义在
+ * [com.movtery.zalithlauncher.setting.catalog.GameSettingSpecs]，本对象只负责绑定与暴露，
+ * 保持原有属性名和单元类型不变，调用方无需改动。
+ */
 object GameSettings : SettingsRegistry() {
-    /**
-     * 版本隔离
-     */
-    val versionIsolation = boolSetting("versionIsolation", true)
-
-    /**
-     * 不检查游戏完整性
-     */
-    val skipGameIntegrityCheck = boolSetting("skipGameIntegrityCheck", false)
-
-    /**
-     * 版本自定义信息
-     */
-    val versionCustomInfo = stringSetting("versionCustomInfo", "${BuildKeys.LAUNCHER_IDENTIFIER}[zl_version]")
-
-    /**
-     * 启动器的Java环境
-     */
-    val javaRuntime = stringSetting("javaRuntime", "")
-
-    /**
-     * 自动选择Java环境
-     */
-    val autoPickJavaRuntime = boolSetting("autoPickJavaRuntime", true)
-
-    /**
-     * 游戏内存分配大小
-     */
-    val ramAllocation = intSetting("ramAllocation", null, min = 256)
-
-    /**
-     * 自定义Jvm启动参数
-     */
-    val jvmArgs = stringSetting("jvmArgs", "")
-
-    /**
-     * JVM 垃圾回收档位（仅在未填写自定义参数时用于自动生成启动参数）
-     */
-    val jvmGcProfile = enumSetting("jvmGcProfile", JvmGcProfile.AUTO)
-
-    /**
-     * 已禁用的原生库插件列表
-     */
-    val disableNativeLibPlugins = stringListSetting("nativeLibPlugins", emptyList())
-
-    /**
-     * 启动游戏时自动展示日志，直到游戏开始渲染
-     */
-    val showLogAutomatic = boolSetting("showLogAutomatic", false)
-
-    /**
-     * 日志字体大小
-     */
-    val logTextSize = intSetting("logTextSize", 15, 5..20)
-
-    /**
-     * 日志缓冲区刷新时间
-     */
-    val logBufferFlushInterval = intSetting("logBufferFlushInterval", 200, 100..1000)
+    val versionIsolation = register(GameSettingSpecs.versionIsolation)
+    val skipGameIntegrityCheck = register(GameSettingSpecs.skipGameIntegrityCheck)
+    val versionCustomInfo = register(GameSettingSpecs.versionCustomInfo)
+    val javaRuntime = register(GameSettingSpecs.javaRuntime)
+    val autoPickJavaRuntime = register(GameSettingSpecs.autoPickJavaRuntime)
+    val ramAllocation = register(GameSettingSpecs.ramAllocation)
+    val jvmArgs = register(GameSettingSpecs.jvmArgs)
+    val jvmGcProfile = register(GameSettingSpecs.jvmGcProfile)
+    val disableNativeLibPlugins = register(GameSettingSpecs.disableNativeLibPlugins)
+    val showLogAutomatic = register(GameSettingSpecs.showLogAutomatic)
+    val logTextSize = register(GameSettingSpecs.logTextSize)
+    val logBufferFlushInterval = register(GameSettingSpecs.logBufferFlushInterval)
 }

@@ -19,61 +19,33 @@
 package com.movtery.zalithlauncher.filemanager.ui
 
 import android.content.res.Configuration
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
-import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.movtery.zalithlauncher.ui.glass.GlassFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import com.movtery.zalithlauncher.ui.glass.GlassFloatingActionButtonMenuItem as FloatingActionButtonMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import com.movtery.zalithlauncher.ui.glass.GlassPlainTooltip as PlainTooltip
 import com.movtery.zalithlauncher.ui.glass.GlassSnackbarHost as SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface
 import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.glass.GlassToggleFloatingActionButton as ToggleFloatingActionButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import com.movtery.zalithlauncher.ui.glass.GlassTopAppBar as TopAppBar
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,14 +60,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.filemanager.config.FmConfig
 import com.movtery.zalithlauncher.filemanager.ui.components.AppBarSubTexts
 import com.movtery.zalithlauncher.filemanager.ui.components.FmDialogSurface
 import com.movtery.zalithlauncher.filemanager.ui.components.FmEditDialog
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmBackgroundColor
-import com.movtery.zalithlauncher.filemanager.ui.theme.fmCardColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmOnBackgroundColor
-import com.movtery.zalithlauncher.filemanager.ui.theme.fmOnCardColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmSecondaryTextColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmTopbarColors
 import com.movtery.zalithlauncher.filemanager.viewmodel.FileManagerViewModel
@@ -108,30 +77,7 @@ import com.movtery.zalithlauncher.ui.code_editor.scheme.SchemeIDEALight
 import com.movtery.zalithlauncher.ui.components.ButtonPosition
 import com.movtery.zalithlauncher.ui.components.PositionButton
 import com.movtery.zalithlauncher.ui.components.PositionFilledTonalButton
-import com.movtery.zalithlauncher.ui.components.SmallOutlinedEditField
-import com.movtery.zalithlauncher.ui.glass.GlassScope
-import com.movtery.zalithlauncher.ui.glass.glassPanelBackground
-import com.movtery.zalithlauncher.ui.glass.isGlassActive
-import io.github.rosemoe.sora.event.PublishSearchResultEvent
-import io.github.rosemoe.sora.lang.Language
-import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.rosemoe.sora.widget.EditorSearcher
-import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
-import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
-import kotlinx.coroutines.launch
 import java.nio.file.Path
-import kotlin.math.roundToInt
-
-/** 不可见字符显示组合：行首 / 行内 / 行尾空白 + 行尾符 */
-private const val NON_PRINTABLE_FLAGS =
-    CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or
-        CodeEditor.FLAG_DRAW_WHITESPACE_INNER or
-        CodeEditor.FLAG_DRAW_WHITESPACE_TRAILING or
-        CodeEditor.FLAG_DRAW_LINE_SEPARATOR
-
-private const val MIN_TEXT_SIZE_PX = 8f
-private const val MAX_TEXT_SIZE_PX = 96f
-private const val TEXT_SIZE_STEP = 1.15f
 
 /**
  * 文本编辑器页面
@@ -161,113 +107,19 @@ fun FmEditorScreen(
         vm.editorOpen(path)
     }
 
-    var language by remember { mutableStateOf<Language?>(null) }
-    var scheme by remember { mutableStateOf<EditorColorScheme?>(null) }
+    val editorState = remember { FmEditorUiState(DefaultFmEditorPreferences) }
     val fallbackScheme = remember(isDark) {
         if (isDark) SchemeIDEADark() else SchemeIDEALight()
     }
     LaunchedEffect(path, isDark) {
-        language = TextMateRegistry.editorLanguageFor(path.fileName?.toString() ?: "", context)
-        scheme = TextMateRegistry.colorScheme(isDark, context)
+        editorState.updateLanguageAndScheme(
+            language = TextMateRegistry.editorLanguageFor(path.fileName?.toString() ?: "", context),
+            scheme = TextMateRegistry.colorScheme(isDark, context)
+        )
     }
-
-    var editor by remember { mutableStateOf<CodeEditor?>(null) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    var gotoDialog by remember { mutableStateOf(false) }
-
-    var fabMenuExpanded by remember { mutableStateOf(false) }
-
-    var wordwrap by remember { mutableStateOf(FmConfig.editorWordwrap()) }
-
-    var searchVisible by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var searchCurrent by remember { mutableIntStateOf(0) }
-    var searchTotal by remember { mutableIntStateOf(0) }
-
-    var replaceExpanded by remember { mutableStateOf(false) }
-    var replaceQuery by remember { mutableStateOf("") }
-
-    /** 搜索选项 */
-    var matchCase by remember { mutableStateOf(FmConfig.editorSearchMatchCase()) }
-    var wholeWord by remember { mutableStateOf(FmConfig.editorSearchWholeWord()) }
-    var useRegex by remember { mutableStateOf(FmConfig.editorSearchRegex()) }
-
-    /** 根据当前选项构造搜索选项 */
-    fun currentSearchOptions(): EditorSearcher.SearchOptions {
-        val type = when {
-            useRegex -> EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
-            wholeWord -> EditorSearcher.SearchOptions.TYPE_WHOLE_WORD
-            else -> EditorSearcher.SearchOptions.TYPE_NORMAL
-        }
-        return EditorSearcher.SearchOptions(type, !matchCase)
-    }
-
-    /** 读取搜索器当前匹配计数并同步到界面（无搜索模式时清零） */
-    fun updateSearchCount() {
-        val searcher = editor?.searcher ?: return
-        // stopSearch 后 pattern 为空，访问计数会抛 IllegalStateException，须先判断
-        if (!searcher.hasQuery()) {
-            searchTotal = 0
-            searchCurrent = 0
-            return
-        }
-        searchTotal = searcher.matchedPositionCount
-        searchCurrent = (searcher.currentMatchedPositionIndex + 1).coerceAtLeast(0)
-    }
-
-    /** 用当前选项执行搜索；非法正则时停止搜索并清零计数 */
-    fun applySearch(pattern: String) {
-        val searcher = editor?.searcher ?: return
-        if (pattern.isEmpty()) {
-            searcher.stopSearch()
-        } else {
-            val searched = runCatching {
-                searcher.search(pattern, currentSearchOptions())
-            }.isSuccess
-            if (!searched) {
-                searcher.stopSearch()
-            }
-        }
-        updateSearchCount()
-    }
-
-    /** 输入变化时实时搜索 */
-    fun onSearchQueryChange(query: String) {
-        searchQuery = query
-        applySearch(query)
-    }
-
-    /** 搜索选项变化时重新搜索 */
-    fun onSearchOptionChange() {
-        applySearch(searchQuery)
-    }
-
-    /** 替换后重新执行搜索以刷新匹配结果 */
-    fun refreshSearch() {
-        applySearch(searchQuery)
-    }
-
-    /** 关闭搜索面板并清除高亮 */
-    fun closeSearch() {
-        searchVisible = false
-        searchQuery = ""
-        searchTotal = 0
-        searchCurrent = 0
-        replaceExpanded = false
-        replaceQuery = ""
-        editor?.searcher?.stopSearch()
-    }
-
-    var userReadOnly by remember { mutableStateOf(false) }
-    var completionEnabled by remember { mutableStateOf(FmConfig.editorCompletionEnabled()) }
-    var lineNumberEnabled by remember { mutableStateOf(FmConfig.editorLineNumber()) }
-    var highlightLine by remember { mutableStateOf(FmConfig.editorHighlightLine()) }
-    var nonPrintableVisible by remember { mutableStateOf(FmConfig.editorNonPrintable()) }
-
-    var fontSizePx by remember { mutableFloatStateOf(FmConfig.editorFontSize()) }
 
     val writable = editorUi.writable
-    val effectiveReadOnly = !writable || userReadOnly
+    val effectiveReadOnly = !writable || editorState.userReadOnly
 
     val requestExit: () -> Unit = {
         if (vm.editorHasDirty()) {
@@ -318,60 +170,27 @@ fun FmEditorScreen(
                 }
 
                 EditorMoreMenu(
-                    editor = editor,
+                    editor = editorState.editor,
                     writable = writable,
-                    wordwrap = wordwrap,
-                    userReadOnly = userReadOnly,
-                    completionEnabled = completionEnabled,
-                    lineNumberEnabled = lineNumberEnabled,
-                    highlightLine = highlightLine,
-                    nonPrintableVisible = nonPrintableVisible,
-                    fontSizePx = fontSizePx,
-                    expanded = menuExpanded,
-                    onExpandedChange = { menuExpanded = it },
-                    onToggleWordwrap = {
-                        wordwrap = !wordwrap
-                        FmConfig.setEditorWordwrap(wordwrap)
-                        editor?.isWordwrap = wordwrap
-                    },
-                    onToggleReadOnly = { userReadOnly = !userReadOnly },
-                    onToggleCompletion = {
-                        completionEnabled = !completionEnabled
-                        FmConfig.setEditorCompletionEnabled(completionEnabled)
-                        editor?.getComponent(EditorAutoCompletion::class.java)
-                            ?.setEnabled(completionEnabled)
-                    },
-                    onToggleLineNumber = {
-                        lineNumberEnabled = !lineNumberEnabled
-                        FmConfig.setEditorLineNumber(lineNumberEnabled)
-                        editor?.setLineNumberEnabled(lineNumberEnabled)
-                    },
-                    onToggleHighlightLine = {
-                        highlightLine = !highlightLine
-                        FmConfig.setEditorHighlightLine(highlightLine)
-                        editor?.setHighlightCurrentLine(highlightLine)
-                    },
-                    onToggleNonPrintable = {
-                        nonPrintableVisible = !nonPrintableVisible
-                        FmConfig.setEditorNonPrintable(nonPrintableVisible)
-                        editor?.setNonPrintablePaintingFlags(
-                            if (nonPrintableVisible) NON_PRINTABLE_FLAGS else 0
-                        )
-                    },
-                    onSearch = { searchVisible = true },
-                    onGotoLine = { gotoDialog = true },
-                    onFontDecrease = {
-                        val next = (fontSizePx / TEXT_SIZE_STEP).coerceAtLeast(MIN_TEXT_SIZE_PX)
-                        fontSizePx = next
-                        FmConfig.setEditorFontSize(next)
-                        editor?.setTextSizePx(next)
-                    },
-                    onFontIncrease = {
-                        val next = (fontSizePx * TEXT_SIZE_STEP).coerceAtMost(MAX_TEXT_SIZE_PX)
-                        fontSizePx = next
-                        FmConfig.setEditorFontSize(next)
-                        editor?.setTextSizePx(next)
-                    }
+                    wordwrap = editorState.wordwrap,
+                    userReadOnly = editorState.userReadOnly,
+                    completionEnabled = editorState.completionEnabled,
+                    lineNumberEnabled = editorState.lineNumberEnabled,
+                    highlightLine = editorState.highlightLine,
+                    nonPrintableVisible = editorState.nonPrintableVisible,
+                    fontSizePx = editorState.fontSizePx,
+                    expanded = editorState.menuExpanded,
+                    onExpandedChange = editorState::onMenuExpandedChange,
+                    onToggleWordwrap = editorState::toggleWordwrap,
+                    onToggleReadOnly = editorState::toggleReadOnly,
+                    onToggleCompletion = editorState::toggleCompletion,
+                    onToggleLineNumber = editorState::toggleLineNumber,
+                    onToggleHighlightLine = editorState::toggleHighlightLine,
+                    onToggleNonPrintable = editorState::toggleNonPrintable,
+                    onSearch = editorState::openSearch,
+                    onGotoLine = editorState::openGotoDialog,
+                    onFontDecrease = editorState::decreaseFontSize,
+                    onFontIncrease = editorState::increaseFontSize
                 )
             }
         )
@@ -397,32 +216,11 @@ fun FmEditorScreen(
                 modifier = Modifier.fillMaxSize(),
                 state = editorUi.state,
                 isReadOnly = effectiveReadOnly,
-                language = language,
-                scheme = scheme ?: fallbackScheme,
+                language = editorState.language,
+                scheme = editorState.scheme ?: fallbackScheme,
                 onSaveClick = { vm.editorSave() },
                 onTextChange = { vm.editorTextChanged() },
-                onEditorCreated = { e ->
-                    editor = e
-                    e.isWordwrap = wordwrap
-                    e.setLineNumberEnabled(lineNumberEnabled)
-                    e.setHighlightCurrentLine(highlightLine)
-                    e.getComponent(EditorAutoCompletion::class.java).setEnabled(completionEnabled)
-                    e.setNonPrintablePaintingFlags(if (nonPrintableVisible) NON_PRINTABLE_FLAGS else 0)
-                    val savedFontSize = fontSizePx
-                    if (savedFontSize > 0f) {
-                        e.setTextSizePx(savedFontSize)
-                    } else {
-                        // 未设置过字号时，采用编辑器默认值并回写，后续调整以此为基础
-                        fontSizePx = e.textSizePx
-                    }
-                    // 搜索匹配在后台线程异步执行，完成（或 stopSearch）时派发事件，
-                    // 事件线程非主线程，post 回主线程刷新计数
-                    e.subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
-                        e.post {
-                            updateSearchCount()
-                        }
-                    }
-                },
+                onEditorCreated = editorState::onEditorCreated,
                 containerColor = fmBackgroundColor(),
                 contentColor = fmOnBackgroundColor(),
                 topBar = editorTopBar,
@@ -431,14 +229,14 @@ fun FmEditorScreen(
                 },
                 floatingActionButton = {
                     FloatingActionButtonMenu(
-                        expanded = fabMenuExpanded,
+                        expanded = editorState.fabMenuExpanded,
                         button = {
                             ToggleFloatingActionButton(
-                                checked = fabMenuExpanded,
-                                onCheckedChange = { fabMenuExpanded = it },
+                                checked = editorState.fabMenuExpanded,
+                                onCheckedChange = editorState::onFabMenuExpandedChange,
                                 content = {
                                     Crossfade(
-                                        fabMenuExpanded
+                                        editorState.fabMenuExpanded
                                     ) { isExpanded ->
                                         Icon(
                                             painter = painterResource(
@@ -461,7 +259,7 @@ fun FmEditorScreen(
                         }
                     ) {
                         FloatingActionButtonMenuItem(
-                            onClick = { editor?.undo() },
+                            onClick = { editorState.editor?.undo() },
                             text = { Text(stringResource(R.string.fm_editor_undo)) },
                             icon = {
                                 Icon(
@@ -471,7 +269,7 @@ fun FmEditorScreen(
                             }
                         )
                         FloatingActionButtonMenuItem(
-                            onClick = { editor?.redo() },
+                            onClick = { editorState.editor?.redo() },
                             text = { Text(stringResource(R.string.fm_editor_redo)) },
                             icon = {
                                 Icon(
@@ -494,56 +292,33 @@ fun FmEditorScreen(
                         }
                     }
                 },
-                content = if (!searchVisible) null else {
+                content = if (!editorState.searchVisible) null else {
                     {
                         EditorSearchBar(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(8.dp),
-                            editor = editor,
-                            query = searchQuery,
-                            onQueryChange = ::onSearchQueryChange,
-                            currentIndex = searchCurrent,
-                            totalCount = searchTotal,
-                            onPrevious = {
-                                editor?.searcher?.gotoPrevious()
-                                updateSearchCount()
-                            },
-                            onNext = {
-                                editor?.searcher?.gotoNext()
-                                updateSearchCount()
-                            },
-                            replaceExpanded = replaceExpanded,
-                            onToggleReplace = { replaceExpanded = !replaceExpanded },
-                            replaceQuery = replaceQuery,
-                            onReplaceQueryChange = { replaceQuery = it },
+                            editor = editorState.editor,
+                            query = editorState.searchQuery,
+                            onQueryChange = editorState::onSearchQueryChange,
+                            currentIndex = editorState.searchCurrent,
+                            totalCount = editorState.searchTotal,
+                            onPrevious = editorState::gotoPrevious,
+                            onNext = editorState::gotoNext,
+                            replaceExpanded = editorState.replaceExpanded,
+                            onToggleReplace = editorState::toggleReplaceExpanded,
+                            replaceQuery = editorState.replaceQuery,
+                            onReplaceQueryChange = editorState::onReplaceQueryChange,
                             replaceEnabled = !effectiveReadOnly,
-                            matchCase = matchCase,
-                            wholeWord = wholeWord,
-                            useRegex = useRegex,
-                            onToggleMatchCase = {
-                                matchCase = !matchCase
-                                FmConfig.setEditorSearchMatchCase(matchCase)
-                                onSearchOptionChange()
-                            },
-                            onToggleWholeWord = {
-                                wholeWord = !wholeWord
-                                FmConfig.setEditorSearchWholeWord(wholeWord)
-                                onSearchOptionChange()
-                            },
-                            onToggleRegex = {
-                                useRegex = !useRegex
-                                FmConfig.setEditorSearchRegex(useRegex)
-                                onSearchOptionChange()
-                            },
-                            onReplaceOne = {
-                                editor?.searcher?.replaceCurrentMatch(replaceQuery)
-                                refreshSearch()
-                            },
-                            onReplaceAll = {
-                                editor?.searcher?.replaceAll(replaceQuery) { refreshSearch() }
-                            },
-                            onClose = ::closeSearch,
+                            matchCase = editorState.matchCase,
+                            wholeWord = editorState.wholeWord,
+                            useRegex = editorState.useRegex,
+                            onToggleMatchCase = editorState::toggleMatchCase,
+                            onToggleWholeWord = editorState::toggleWholeWord,
+                            onToggleRegex = editorState::toggleRegex,
+                            onReplaceOne = editorState::replaceCurrent,
+                            onReplaceAll = editorState::replaceAll,
+                            onClose = editorState::closeSearch,
                         )
                     }
                 }
@@ -552,13 +327,13 @@ fun FmEditorScreen(
     }
 
     // 转到指定行对话框
-    if (gotoDialog) {
+    if (editorState.gotoDialog) {
         FmGotoLineDialog(
-            maxLine = editor?.lineCount ?: 1,
-            onDismiss = { gotoDialog = false },
+            maxLine = editorState.editor?.lineCount ?: 1,
+            onDismiss = editorState::dismissGotoDialog,
             onConfirm = { line ->
-                editor?.jumpToLine(line - 1)
-                gotoDialog = false
+                editorState.jumpToLine(line)
+                editorState.dismissGotoDialog()
             }
         )
     }
@@ -634,438 +409,6 @@ fun FmEditorScreen(
                     }
                 ) {
                     Text(stringResource(R.string.generic_cancel))
-                }
-            }
-        }
-    }
-}
-
-/**
- * 悬浮搜索面板
- */
-@Composable
-private fun EditorSearchBar(
-    editor: CodeEditor?,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    currentIndex: Int,
-    totalCount: Int,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    replaceExpanded: Boolean,
-    onToggleReplace: () -> Unit,
-    replaceQuery: String,
-    onReplaceQueryChange: (String) -> Unit,
-    replaceEnabled: Boolean,
-    matchCase: Boolean,
-    wholeWord: Boolean,
-    useRegex: Boolean,
-    onToggleMatchCase: () -> Unit,
-    onToggleWholeWord: () -> Unit,
-    onToggleRegex: () -> Unit,
-    onReplaceOne: () -> Unit,
-    onReplaceAll: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.width(300.dp),
-        shape = MaterialTheme.shapes.large,
-        shadowElevation = 4.dp,
-        color = fmCardColor(),
-        contentColor = fmOnCardColor()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(all = 8.dp)
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // 搜索结果计数
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .defaultMinSize(minWidth = 32.dp),
-                    text = if (totalCount > 0) "$currentIndex/$totalCount" else "0",
-                    style = MaterialTheme.typography.labelMedium
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(
-                    modifier = Modifier.size(24.dp),
-                    onClick = onPrevious,
-                    enabled = editor != null && query.isNotEmpty(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_upward),
-                        contentDescription = null
-                    )
-                }
-
-                IconButton(
-                    modifier = Modifier.size(24.dp),
-                    onClick = onNext,
-                    enabled = editor != null && query.isNotEmpty(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_downward),
-                        contentDescription = null
-                    )
-                }
-
-                IconButton(
-                    modifier = Modifier.size(24.dp),
-                    onClick = onClose,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = null
-                    )
-                }
-            }
-
-            // 展开替换按钮
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(
-                    modifier = Modifier.size(24.dp),
-                    onClick = onToggleReplace
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (replaceExpanded) {
-                                R.drawable.ic_keyboard_arrow_down
-                            } else {
-                                R.drawable.ic_keyboard_arrow_right
-                            }
-                        ),
-                        contentDescription = null
-                    )
-                }
-
-                SmallOutlinedEditField(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp),
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = MaterialTheme.shapes.medium,
-                    trailingIcon = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            SearchOptionToggle(
-                                iconRes = R.drawable.ic_match_case,
-                                contentDescription = stringResource(R.string.fm_editor_search_match_case),
-                                checked = matchCase,
-                                onToggle = onToggleMatchCase
-                            )
-                            SearchOptionToggle(
-                                iconRes = R.drawable.ic_match_word,
-                                contentDescription = stringResource(R.string.fm_editor_search_whole_word),
-                                checked = wholeWord,
-                                onToggle = onToggleWholeWord
-                            )
-                            SearchOptionToggle(
-                                iconRes = R.drawable.ic_regular_expression,
-                                contentDescription = stringResource(R.string.fm_editor_search_regex),
-                                checked = useRegex,
-                                onToggle = onToggleRegex
-                            )
-                        }
-                    }
-                )
-            }
-
-            // 替换输入与替换按钮
-            if (replaceExpanded) {
-                SmallOutlinedEditField(
-                    modifier = Modifier
-                        .padding(start = 28.dp)
-                        .fillMaxWidth()
-                        .height(40.dp),
-                    value = replaceQuery,
-                    onValueChange = onReplaceQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                // 替换按钮行
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                ) {
-                    SmallActionButton(
-                        text = stringResource(R.string.fm_editor_replace_all),
-                        enabled = replaceEnabled && query.isNotEmpty(),
-                        onClick = onReplaceAll
-                    )
-                    SmallActionButton(
-                        text = stringResource(R.string.fm_editor_replace),
-                        enabled = replaceEnabled && query.isNotEmpty() && totalCount > 0,
-                        onClick = onReplaceOne
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchOptionToggle(
-    @DrawableRes iconRes: Int,
-    contentDescription: String,
-    checked: Boolean,
-    onToggle: () -> Unit
-) {
-    val tooltipState = rememberTooltipState()
-    val scope = rememberCoroutineScope()
-
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            positioning = TooltipAnchorPosition.Below
-        ),
-        tooltip = {
-            PlainTooltip {
-                Text(contentDescription)
-            }
-        },
-        state = tooltipState,
-    ) {
-        val shape = RoundedCornerShape(8.dp)
-        val glass = isGlassActive(GlassScope.Buttons)
-        val containerColor = if (checked) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .glassPanelBackground(shape, containerColor, GlassScope.Buttons)
-                .then(
-                    if (glass && checked) Modifier.background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), shape
-                    ) else Modifier
-                )
-                .combinedClickable(
-                    onClick = onToggle,
-                    onLongClick = {
-                        scope.launch { tooltipState.show() }
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = contentDescription,
-                modifier = Modifier.size(16.dp),
-                tint = when {
-                    glass && checked -> MaterialTheme.colorScheme.primary
-                    glass -> MaterialTheme.colorScheme.onSurfaceVariant
-                    checked -> MaterialTheme.colorScheme.onPrimary
-                    else -> MaterialTheme.colorScheme.onSecondaryContainer
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SmallActionButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(28.dp),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 10.dp)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-/**
- * 编辑器更多菜单
- */
-@Composable
-private fun EditorMoreMenu(
-    editor: CodeEditor?,
-    writable: Boolean,
-    wordwrap: Boolean,
-    userReadOnly: Boolean,
-    completionEnabled: Boolean,
-    lineNumberEnabled: Boolean,
-    highlightLine: Boolean,
-    nonPrintableVisible: Boolean,
-    fontSizePx: Float,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onToggleWordwrap: () -> Unit,
-    onToggleReadOnly: () -> Unit,
-    onToggleCompletion: () -> Unit,
-    onToggleLineNumber: () -> Unit,
-    onToggleHighlightLine: () -> Unit,
-    onToggleNonPrintable: () -> Unit,
-    onSearch: () -> Unit,
-    onGotoLine: () -> Unit,
-    onFontDecrease: () -> Unit,
-    onFontIncrease: () -> Unit
-) {
-    @Composable
-    fun MenuItem(
-        @StringRes labelRes: Int,
-        @DrawableRes iconRes: Int?,
-        modifier: Modifier = Modifier,
-        enabled: Boolean = true,
-        dismissOnClick: Boolean = true,
-        onClick: () -> Unit
-    ) {
-        DropdownMenuItem(
-            modifier = modifier,
-            enabled = enabled,
-            text = { Text(stringResource(labelRes)) },
-            leadingIcon = iconRes?.let {
-                {
-                    Icon(
-                        painter = painterResource(it),
-                        contentDescription = null
-                    )
-                }
-            },
-            onClick = {
-                if (dismissOnClick) onExpandedChange(false)
-                onClick()
-            }
-        )
-    }
-
-    @Composable
-    fun SwitchItem(
-        @StringRes labelRes: Int,
-        @DrawableRes iconRes: Int,
-        checked: Boolean,
-        enabled: Boolean = true,
-        dismissOnClick: Boolean = false,
-        onToggle: () -> Unit
-    ) {
-        DropdownMenuItem(
-            enabled = enabled,
-            text = { Text(stringResource(labelRes)) },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null
-                )
-            },
-            trailingIcon = {
-                Checkbox(
-                    checked = checked,
-                    onCheckedChange = null,
-                    enabled = enabled
-                )
-            },
-            onClick = {
-                if (dismissOnClick) onExpandedChange(false)
-                onToggle()
-            }
-        )
-    }
-
-    Box {
-        IconButton(
-            onClick = { onExpandedChange(true) }
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_more_vert),
-                contentDescription = stringResource(R.string.generic_more)
-            )
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 3.dp
-        ) {
-            MenuItem(R.string.generic_search, R.drawable.ic_search, enabled = editor != null, onClick = onSearch)
-            MenuItem(R.string.fm_editor_goto_line, R.drawable.ic_keyboard_double_arrow_up, enabled = editor != null, onClick = onGotoLine)
-
-            HorizontalDivider()
-
-            SwitchItem(R.string.fm_editor_wordwrap, R.drawable.ic_format_align_left, wordwrap, enabled = editor != null, onToggle = onToggleWordwrap)
-            SwitchItem(
-                R.string.fm_editor_read_only_mode, R.drawable.ic_block_outlined,
-                userReadOnly, enabled = editor != null && writable, onToggle = onToggleReadOnly
-            )
-            SwitchItem(R.string.fm_editor_completion, R.drawable.ic_code, completionEnabled, enabled = editor != null, onToggle = onToggleCompletion)
-            SwitchItem(R.string.fm_editor_line_number, R.drawable.ic_text_format, lineNumberEnabled, enabled = editor != null, onToggle = onToggleLineNumber)
-            SwitchItem(R.string.fm_editor_highlight_line, R.drawable.ic_center_focus_strong_outlined, highlightLine, enabled = editor != null, onToggle = onToggleHighlightLine)
-            SwitchItem(R.string.fm_editor_non_printable, R.drawable.ic_text_snippet_filled, nonPrintableVisible, enabled = editor != null, onToggle = onToggleNonPrintable)
-
-            HorizontalDivider()
-
-            // 字号
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    modifier = Modifier.size(24.dp),
-                    painter = painterResource(R.drawable.ic_text_format),
-                    contentDescription = null
-                )
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = "${fontSizePx.roundToInt()} px",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                IconButton(
-                    onClick = onFontDecrease,
-                    enabled = editor != null && fontSizePx > MIN_TEXT_SIZE_PX,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Text("−", style = MaterialTheme.typography.titleMedium)
-                }
-                IconButton(
-                    onClick = onFontIncrease,
-                    enabled = editor != null && fontSizePx < MAX_TEXT_SIZE_PX,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Text("+", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

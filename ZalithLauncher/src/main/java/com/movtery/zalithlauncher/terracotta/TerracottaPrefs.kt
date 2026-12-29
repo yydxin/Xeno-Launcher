@@ -18,17 +18,21 @@
 
 package com.movtery.zalithlauncher.terracotta
 
-import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.setting.AllSettings
 
+/**
+ * 陶瓦联机偏好入口。
+ *
+ * 键名与默认值统一登记在 [com.movtery.zalithlauncher.setting.catalog.AllSettingSpecs]，
+ * 这里仅转调既有设置单元，保持原有属性读写方式与存储位置不变。
+ */
 object TerracottaPrefs {
-    private val mmkv get() = launcherMMKV()
-
     /**
      * 玩家已阅读的联机公告版本号
      */
     var noticeVersion: Int
-        get() = mmkv.getInt("terracottaNoticeVer", -1)
+        get() = AllSettings.terracottaNoticeVer.getValue()
         set(value) {
-            mmkv.putInt("terracottaNoticeVer", value).apply()
+            AllSettings.terracottaNoticeVer.save(value)
         }
 }

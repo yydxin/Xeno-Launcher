@@ -25,7 +25,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.WindowManager
 import com.movtery.zalithlauncher.ui.glass.GlassToast as Toast
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -41,7 +40,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.movtery.guide.GuideHost
 import com.movtery.petlib.PetGazeRouter
 import com.movtery.zalithlauncher.R
@@ -55,7 +53,6 @@ import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.plugin.PluginLoader
 import com.movtery.zalithlauncher.game.renderer.Renderers
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
@@ -87,21 +84,16 @@ import com.movtery.zalithlauncher.ui.screens.main.crashlogs.ShareLinkOperation
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalEffects
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTapObserver
-import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.ui.toAndroidString
 import com.movtery.zalithlauncher.ui.vulkan_checker.VulkanChecker
-import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
 import com.movtery.zalithlauncher.upgrade.UpgradePrefs
-import com.movtery.zalithlauncher.utils.compareLangTag
 import com.movtery.zalithlauncher.utils.copyText
-import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.festival.getTodayFestivals
 import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.isChinese
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.openLink
-import com.movtery.zalithlauncher.utils.network.openLinkInternal
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
@@ -122,12 +114,10 @@ import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 private const val TAG = "MainActivity"
 
@@ -204,7 +194,7 @@ class MainActivity : BaseAppCompatActivity() {
     /**
      * Vulkan检测状态 ViewModel
      */
-    private val vulkanCheckerViewModel: VulkanCheckerViewModel by viewModels()
+    internal val vulkanCheckerViewModel: VulkanCheckerViewModel by viewModels()
 
     /**
      * 是否开启捕获按键模式
@@ -606,95 +596,6 @@ class MainActivity : BaseAppCompatActivity() {
         }
         if (touchesVersions) {
             VersionsManager.refresh("[FileManager] ${event.type.name}")
-        }
-    }
-
-    /**
-     * 检查设备 Vulkan 支持情况
-     */
-    private suspend fun checkVulkan(request: VulkanCheckRequest) {
-        withContext(Dispatchers.Main) {
-            vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(request))
-        }
-    }
-
-    /**
-     * 检查启动器更新
-     */
-    private fun checkUpdate() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val success = launcherUpgradeViewModel.checkManually(
-                    onInProgress = {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, getString(R.string.generic_in_progress), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onIsLatest = {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, getString(R.string.upgrade_is_latest), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
-                if (!success) throw RuntimeException()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: TooFrequentOperationException) {
-                //太频繁了
-                return@launch
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, getString(R.string.upgrade_get_remote_failed), Toast.LENGTH_SHORT).show()
-                }
-                return@launch
-            }
-        }
-    }
-
-    /**
-     * 是否保持屏幕不熄屏
-     */
-    private suspend fun keepScreen(on: Boolean) {
-        withContext(Dispatchers.Main) {
-            window?.apply {
-                if (on) {
-                    addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-            }
-        }
-    }
-
-    /**
-     * 弹出下载插件的链接提示对话框
-     */
-    private suspend fun showDownloadPlugins(link: EventViewModel.Event.DownloadPlugins.Links) {
-        //匹配当前系统语言可见的网盘链接
-        val locale = Locale.getDefault()
-        val cloudDrive = link.cloudDrives.sortedByDescending {
-            it.language.contains("_")
-        }.find { drive ->
-            locale.compareLangTag(drive.language)
-        }
-
-        withContext(Dispatchers.Main) {
-            val builder = MaterialAlertDialogBuilder(this@MainActivity)
-                .setTitle(R.string.plugin_download_title)
-                .setMessage(R.string.plugin_download_summary)
-                .setPositiveButton("Github") { dialog, _ ->
-                    openLinkInternal(link.github)
-                    dialog.dismiss()
-                }
-
-            cloudDrive?.link?.let { link ->
-                builder.setNegativeButton(R.string.upgrade_cloud_drive) { dialog, _ ->
-                    openLinkInternal(link)
-                    dialog.dismiss()
-                }
-            }
-
-            builder.showThemed()
         }
     }
 

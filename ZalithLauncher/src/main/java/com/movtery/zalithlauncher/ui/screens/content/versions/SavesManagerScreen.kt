@@ -18,43 +18,17 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
+
 import android.content.Context
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import com.movtery.zalithlauncher.ui.glass.GlassRichTooltip as RichTooltip
-import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,76 +36,40 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.context.COPY_LABEL_SAVE_SEED
-import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
-import com.movtery.zalithlauncher.game.version.installed.VersionInfo
 import com.movtery.zalithlauncher.game.version.saves.SaveData
 import com.movtery.zalithlauncher.game.version.saves.isCompatible
 import com.movtery.zalithlauncher.game.version.saves.parseLevelDatFile
-import com.movtery.zalithlauncher.game.version.saves.unpackSaveZip
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.MiscSettings
-import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
-import com.movtery.zalithlauncher.ui.components.CardTitleLayout
-import com.movtery.zalithlauncher.ui.components.ContentCheckBox
-import com.movtery.zalithlauncher.ui.components.EdgeDirection
-import com.movtery.zalithlauncher.ui.components.IconTextButton
-import com.movtery.zalithlauncher.ui.components.LittleTextLabel
-import com.movtery.zalithlauncher.ui.components.LocalImage
 import com.movtery.zalithlauncher.ui.components.ProgressDialog
 import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
-import com.movtery.zalithlauncher.ui.components.ScalingLabel
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
-import com.movtery.zalithlauncher.ui.components.SimpleTextInputField
-import com.movtery.zalithlauncher.ui.components.TooltipIconButton
 import com.movtery.zalithlauncher.ui.components.animated
-import com.movtery.zalithlauncher.ui.components.fadeEdge
-import com.movtery.zalithlauncher.ui.components.marquee
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
-import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
-import com.movtery.zalithlauncher.ui.screens.content.elements.ImportMultipleFileButton
-import com.movtery.zalithlauncher.ui.screens.content.elements.SortByDropdownMenu
 import com.movtery.zalithlauncher.ui.screens.content.elements.SortByEnum
-import com.movtery.zalithlauncher.ui.screens.content.elements.rememberMultipleUriImportTaskBuilder
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.FileNameInputDialog
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.LoadingState
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.MinecraftColorTextNormal
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesCompressOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesFilter
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
 import com.movtery.zalithlauncher.ui.screens.content.versions.manager.ContentManager
-import com.movtery.zalithlauncher.ui.theme.itemColor
-import com.movtery.zalithlauncher.ui.theme.onItemColor
-import com.movtery.zalithlauncher.utils.animation.getAnimateTween
-import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.file.zipDirectory
-import com.movtery.zalithlauncher.utils.formatDate
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
@@ -143,9 +81,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
 import java.io.File
-import java.util.*
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
 
 private const val TAG = "SavesManagerScreen"
 
@@ -408,596 +343,6 @@ fun SavesManagerScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SavesActionsHeader(
-    modifier: Modifier,
-    savesFilter: SavesFilter,
-    onSavesFilterChange: (SavesFilter) -> Unit,
-    supportedSortByEnums: List<SortByEnum>,
-    sortByEnum: SortByEnum,
-    onSortByChanged: (SortByEnum) -> Unit,
-    isAscending: Boolean,
-    onToggleSortOrder: () -> Unit,
-    savesDir: File,
-    swapToDownload: () -> Unit,
-    refreshSaves: () -> Unit,
-    submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
-    inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor(),
-    enabled: Boolean = true,
-) {
-    CardTitleLayout(modifier = modifier) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .padding(top = 4.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    var expanded by remember { mutableStateOf(false) }
-                    IconButton(
-                        onClick = { expanded = !expanded },
-                        enabled = enabled,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_sort),
-                            contentDescription = stringResource(R.string.sort_by)
-                        )
-                    }
-                    SortByDropdownMenu(
-                        expanded = expanded,
-                        onClose = { expanded = false },
-                        enums = supportedSortByEnums,
-                        currentEnum = sortByEnum,
-                        onEnumChanged = onSortByChanged,
-                        isAscending = isAscending,
-                        onToggleSortOrder = onToggleSortOrder,
-                        enabled = enabled,
-                    )
-                }
-
-                SimpleTextInputField(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 4.dp),
-                    value = savesFilter.saveName,
-                    onValueChange = { onSavesFilterChange(savesFilter.copy(saveName = it)) },
-                    hint = {
-                        Text(
-                            text = stringResource(R.string.generic_search),
-                            style = TextStyle(color = LocalContentColor.current).copy(fontSize = 12.sp)
-                        )
-                    },
-                    color = inputFieldColor,
-                    contentColor = inputFieldContentColor,
-                    singleLine = true,
-                    enabled = enabled,
-                )
-
-                val scrollState = rememberScrollState()
-                LaunchedEffect(Unit) {
-                    scrollState.scrollTo(scrollState.maxValue)
-                }
-                Row(
-                    modifier = Modifier
-                        .fadeEdge(
-                            state = scrollState,
-                            length = 32.dp,
-                            direction = EdgeDirection.Horizontal
-                        )
-                        .widthIn(max = this@BoxWithConstraints.maxWidth / 2)
-                        .horizontalScroll(scrollState),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ContentCheckBox(
-                        checked = savesFilter.onlyShowCompatible,
-                        onCheckedChange = { onSavesFilterChange(savesFilter.copy(onlyShowCompatible = it)) },
-                        enabled = enabled,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.manage_only_show_valid),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    val taskBuilder = rememberMultipleUriImportTaskBuilder(
-                        id = "ContentManager.Saves.Import",
-                        targetDir = savesDir,
-                        checkExtension = listOf("zip"),
-                        errorMessage = stringResource(R.string.saves_manage_import_failed),
-                        submitError = submitError,
-                        onImported = refreshSaves,
-                        onFileCopied = { task, file ->
-                            task.updateProgress(-1f)
-                            task.updateMessage(androidText(
-                                R.string.saves_manage_import_unpacking, file.name
-                            ))
-                            unpackSaveZip(file, savesDir)
-                        }
-                    )
-                    ImportMultipleFileButton(
-                        extension = "zip",
-                        progressUris = { uris ->
-                            TaskSystem.submitTask(
-                                taskBuilder(uris)
-                            )
-                        },
-                        enabled = enabled,
-                    )
-
-                    IconTextButton(
-                        onClick = swapToDownload,
-                        painter = painterResource(R.drawable.ic_download_2_filled),
-                        text = stringResource(R.string.generic_download),
-                        enabled = enabled,
-                    )
-
-                    IconButton(
-                        onClick = refreshSaves,
-                        enabled = enabled,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_refresh),
-                            contentDescription = stringResource(R.string.generic_refresh)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * @param minecraftVersion 当前版本的 Minecraft 版本
- */
-@Composable
-private fun SavesList(
-    modifier: Modifier = Modifier,
-    savesList: List<SaveData>?,
-    quickPlay: VersionInfo.QuickPlay,
-    minecraftVersion: String,
-    updateOperation: (SavesOperation) -> Unit,
-    onCompressShare: (SaveData) -> Unit = {}
-) {
-    savesList?.let { list ->
-        if (list.isNotEmpty()) {
-            val scrollState = rememberLazyListState()
-            LazyColumn(
-                modifier = modifier.nonInteractiveScrollbar(
-                    state = scrollState.scrollIndicatorState!!,
-                    orientation = Orientation.Vertical,
-                ),
-                contentPadding = PaddingValues(all = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                state = scrollState,
-            ) {
-                items(
-                    items = list,
-                    key = { it.key }
-                ) { saveData ->
-                    SaveItemLayout(
-                        modifier = Modifier.fillMaxWidth(),
-                        saveData = saveData,
-                        quickPlay = quickPlay,
-                        minecraftVersion = minecraftVersion,
-                        updateOperation = updateOperation,
-                        onCompressShare = onCompressShare
-                    )
-                }
-            }
-        } else {
-            //如果列表是空的，则是由搜索导致的
-            //展示“无匹配项”文本
-            Box(modifier = Modifier.fillMaxSize()) {
-                ScalingLabel(
-                    modifier = Modifier.align(Alignment.Center),
-                    text = stringResource(R.string.generic_no_matching_items)
-                )
-            }
-        }
-    } ?: run {
-        //如果为null，则代表本身就没有存档可以展示
-        Box(modifier = Modifier.fillMaxSize()) {
-            ScalingLabel(
-                modifier = Modifier.align(Alignment.Center),
-                text = stringResource(R.string.saves_manage_no_saves)
-            )
-        }
-    }
-}
-
-/**
- * @param saveData 存档信息
- * @param minecraftVersion 当前版本的 Minecraft 版本
- */
-@Composable
-private fun SaveItemLayout(
-    modifier: Modifier = Modifier,
-    saveData: SaveData,
-    quickPlay: VersionInfo.QuickPlay,
-    minecraftVersion: String,
-    onClick: () -> Unit = {},
-    updateOperation: (SavesOperation) -> Unit = {},
-    onCompressShare: (SaveData) -> Unit = {},
-    shape: Shape = MaterialTheme.shapes.large,
-    itemColor: Color = itemColor(),
-    itemContentColor: Color = onItemColor(),
-) {
-    //存档是否与当前 MC 版本兼容
-    val isCompatible = saveData.isCompatible(minecraftVersion)
-
-    val context = LocalContext.current
-
-    val scale = remember { Animatable(initialValue = 0.95f) }
-    LaunchedEffect(Unit) {
-        scale.animateTo(targetValue = 1f, animationSpec = getAnimateTween())
-    }
-
-    Surface(
-        modifier = modifier.graphicsLayer(scaleY = scale.value, scaleX = scale.value),
-        onClick = onClick,
-        shape = shape,
-        color = itemColor,
-        contentColor = itemContentColor,
-    ) {
-        Row(
-            modifier = Modifier.padding(all = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            //存档的封面图标
-            SaveIcon(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(shape = RoundedCornerShape(10.dp)),
-                saveData = saveData
-            )
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val levelName = saveData.levelName
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MinecraftColorTextNormal(
-                        modifier = Modifier.marquee(),
-                        inputText = (levelName ?: saveData.saveFile.name),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1
-                    )
-
-                    if (saveData.isValid) {
-                        saveData.levelMCVersion?.takeIf { it.isNotEmpty() }?.let { levelMCVer ->
-                            if (isCompatible) {
-                                LittleTextLabel(
-                                    text = levelMCVer
-                                )
-                            } else {
-                                LittleTextLabel(
-                                    text = levelMCVer,
-                                    color = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError
-                                )
-                            }
-                        }
-
-                        //虽然极限模式与 gameMode 是分离开的
-                        //不过它可以算作是一种游戏模式，毕竟创建世界时，极限模式就是在游戏模式里面选择的
-                        if (saveData.hardcoreMode == true) {
-                            LittleTextLabel(text = stringResource(R.string.saves_manage_hardcore))
-                        } else {
-                            saveData.gameMode?.let { gameMode ->
-                                LittleTextLabel(text = stringResource(gameMode.nameRes))
-                            }
-                        }
-                    }
-                }
-
-                if (saveData.isValid) {
-                    Row(
-                        modifier = Modifier.alpha(0.7f),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        val timeString = formatDate(
-                            date = Date(saveData.lastPlayed ?: saveData.saveFile.lastModified()),
-                            pattern = stringResource(R.string.date_format)
-                        )
-                        Text(
-                            text = stringResource(R.string.saves_manage_last_played, timeString),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.align(Alignment.CenterVertically),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (saveData.isValid) {
-                    //详细信息展示
-                    TooltipIconButton(
-                        modifier = Modifier.size(38.dp),
-                        tooltip = {
-                            RichTooltip(
-                                modifier = Modifier.padding(all = 3.dp),
-                                title = { Text(text = stringResource(R.string.saves_manage_info)) },
-                                shadowElevation = 3.dp
-                            ) {
-                                SaveInfoTooltip(saveData) { seed ->
-                                    copyText(COPY_LABEL_SAVE_SEED, seed, context)
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_info_outlined),
-                            contentDescription = stringResource(R.string.saves_manage_info)
-                        )
-                    }
-                } else {
-                    Text(
-                        text = stringResource(R.string.saves_manage_invalid),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                //更多存档操作
-                SaveOperationMenu(
-                    saveValid = saveData.isValid,
-                    buttonSize = 38.dp,
-                    iconSize = 26.dp,
-                    canQuickPlay = quickPlay.isQuickPlaySingleplayer,
-                    onQuickPlayClick = {
-                        updateOperation(SavesOperation.QuickPlay(saveData))
-                    },
-                    onRenameClick = {
-                        updateOperation(SavesOperation.RenameSave(saveData))
-                    },
-                    onBackupClick = {
-                        updateOperation(SavesOperation.BackupSave(saveData))
-                    },
-                    onCompressShareClick = {
-                        onCompressShare(saveData)
-                    },
-                    onDeleteClick = {
-                        updateOperation(SavesOperation.DeleteSave(saveData))
-                    }
-                )
-            }
-        }
-    }
-}
-
-/**
- * 存档的封面图标
- *
- * 存档封面会被游戏随时重写，因此按文件的内容版本加载，
- * 而不是依赖外部传入的刷新键
- */
-@Composable
-private fun SaveIcon(
-    modifier: Modifier = Modifier,
-    saveData: SaveData
-) {
-    val iconFile = remember(saveData.saveFile) {
-        File(saveData.saveFile, "icon.png")
-    }
-
-    LocalImage(
-        model = rememberLocalImageModel(iconFile),
-        modifier = modifier,
-        fallback = painterResource(R.drawable.ic_unknown_save),
-        contentScale = ContentScale.Fit
-    )
-}
-
-@Composable
-private fun SaveInfoTooltip(
-    saveData: SaveData,
-    copySeed: (String) -> Unit = {}
-) {
-    Column {
-        //文件名
-        Text(text = stringResource(R.string.generic_file_name, saveData.saveFile.name))
-//        //存档大小
-//        Text(text = stringResource(R.string.generic_file_size, formatFileSize(saveData.saveSize)))
-        //游戏模式，不存在则展示为未知
-        Text(
-            text = stringResource(
-                R.string.saves_manage_gamemode,
-                stringResource(
-                    if (saveData.hardcoreMode == true) {
-                        //极限模式
-                        R.string.saves_manage_hardcore
-                    } else {
-                        saveData.gameMode?.nameRes ?: R.string.generic_unknown
-                    }
-                )
-            )
-        )
-        //游戏难度
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            //游戏难度，不存在则展示为未知
-            Text(
-                text = stringResource(
-                    R.string.saves_manage_difficulty,
-                    stringResource(saveData.difficulty?.nameRes ?: R.string.generic_unknown)
-                )
-            )
-            if (saveData.difficultyLocked == true) {
-                Text(text = stringResource(R.string.saves_manage_difficulty_locked))
-            }
-        }
-        //是否使用指令
-        if (saveData.allowCommands == true) {
-            Text(text = stringResource(R.string.saves_manage_allow_commands))
-        }
-        //游戏时长
-        if (saveData.playTime != null) {
-            val duration = (saveData.playTime / 20).toDuration(DurationUnit.SECONDS)
-            val playtime = duration.toComponents { days, hours, minutes, _, _ ->
-                stringResource(R.string.duration_format, days, hours, minutes)
-            }
-            Text(text = stringResource(R.string.saves_manage_playtime, playtime))
-        }
-        //世界种子
-        val worldSeed = saveData.worldSeed?.toString()
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(
-                    R.string.saves_manage_world_seed,
-                    worldSeed ?: stringResource(R.string.generic_unknown)
-                )
-            )
-            //不为未知时，允许复制种子码
-            worldSeed?.let { seed ->
-                IconButton(
-                    modifier = Modifier.size(24.dp),
-                    onClick = {
-                        copySeed(seed)
-                    }
-                ) {
-                    Icon(
-                        modifier = Modifier.size(18.dp),
-                        painter = painterResource(R.drawable.ic_copy_all_outlined),
-                        contentDescription = stringResource(R.string.generic_copy)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SaveOperationMenu(
-    saveValid: Boolean,
-    buttonSize: Dp,
-    iconSize: Dp = buttonSize,
-    canQuickPlay: Boolean,
-    onQuickPlayClick: () -> Unit = {},
-    onRenameClick: () -> Unit = {},
-    onBackupClick: () -> Unit = {},
-    onCompressShareClick: () -> Unit = {},
-    onDeleteClick: () -> Unit = {}
-) {
-    Row {
-        var menuExpanded by remember { mutableStateOf(false) }
-
-        IconButton(
-            modifier = Modifier.size(buttonSize),
-            onClick = { menuExpanded = !menuExpanded }
-        ) {
-            Icon(
-                modifier = Modifier.size(iconSize),
-                painter = painterResource(R.drawable.ic_more_horiz),
-                contentDescription = stringResource(R.string.generic_more)
-            )
-        }
-
-        DropdownMenu(
-            expanded = menuExpanded,
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 3.dp,
-            onDismissRequest = { menuExpanded = false }
-        ) {
-            DropdownMenuItem(
-                enabled = saveValid && canQuickPlay,
-                text = {
-                    Text(
-                        text = if (canQuickPlay) {
-                            stringResource(R.string.saves_manage_quick_play)
-                        } else {
-                            stringResource(R.string.saves_manage_quick_play_disabled)
-                        }
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        painter = painterResource(R.drawable.ic_play_arrow_filled),
-                        contentDescription = stringResource(R.string.saves_manage_quick_play)
-                    )
-                },
-                onClick = {
-                    onQuickPlayClick()
-                    menuExpanded = false
-                }
-            )
-            DropdownMenuItem(
-                enabled = saveValid,
-                text = { Text(text = stringResource(R.string.generic_rename)) },
-                leadingIcon = {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        painter = painterResource(R.drawable.ic_edit_filled),
-                        contentDescription = stringResource(R.string.generic_rename)
-                    )
-                },
-                onClick = {
-                    onRenameClick()
-                    menuExpanded = false
-                }
-            )
-            DropdownMenuItem(
-                enabled = saveValid,
-                text = { Text(text = stringResource(R.string.saves_manage_backup)) },
-                leadingIcon = {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        painter = painterResource(R.drawable.ic_save_filled),
-                        contentDescription = stringResource(R.string.saves_manage_backup)
-                    )
-                },
-                onClick = {
-                    onBackupClick()
-                    menuExpanded = false
-                }
-            )
-            DropdownMenuItem(
-                enabled = saveValid,
-                text = { Text(text = stringResource(R.string.saves_manage_compress_share)) },
-                leadingIcon = {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        painter = painterResource(R.drawable.ic_folder_zip_filled),
-                        contentDescription = stringResource(R.string.saves_manage_compress_share)
-                    )
-                },
-                onClick = {
-                    onCompressShareClick()
-                    menuExpanded = false
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.generic_delete)) },
-                leadingIcon = {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        painter = painterResource(R.drawable.ic_delete_filled),
-                        contentDescription = stringResource(R.string.generic_delete)
-                    )
-                },
-                onClick = {
-                    onDeleteClick()
-                    menuExpanded = false
-                }
-            )
         }
     }
 }

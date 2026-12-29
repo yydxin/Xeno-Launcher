@@ -18,17 +18,21 @@
 
 package com.movtery.zalithlauncher.ui.control.gamepad
 
-import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.setting.AllSettings
 
+/**
+ * 手柄偏好入口。
+ *
+ * 键名与默认值统一登记在 [com.movtery.zalithlauncher.setting.catalog.AllSettingSpecs]，
+ * 这里仅转调既有设置单元，保持原有属性读写方式与存储位置不变。
+ */
 object GamepadPrefs {
-    private val mmkv get() = launcherMMKV()
-
     /**
      * 是否已完成手柄输入模式的选择询问
      */
     var inputModePrompted: Boolean
-        get() = mmkv.getBoolean("gamepadInputModePrompted", false)
+        get() = AllSettings.gamepadInputModePrompted.getValue()
         set(value) {
-            mmkv.putBoolean("gamepadInputModePrompted", value).apply()
+            AllSettings.gamepadInputModePrompted.save(value)
         }
 }

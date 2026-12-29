@@ -18,158 +18,110 @@
 
 package com.movtery.zalithlauncher.filemanager.config
 
-import com.tencent.mmkv.MMKV
+import com.movtery.zalithlauncher.setting.catalog.FileManagerSettingSpecs
 
-private const val KEY_SHOW_HIDDEN = "show_hidden"
-private const val KEY_SORT_FIELD = "sort_field"
-private const val KEY_SORT_ASC = "sort_ascending"
-private const val KEY_FOLDER_FIRST = "folder_first"
-private const val KEY_TRASH_SORT_FIELD = "trash_sort_field"
-private const val KEY_TRASH_SORT_ASC = "trash_sort_ascending"
-private const val KEY_TRASH_FOLDER_FIRST = "trash_folder_first"
-private const val KEY_EDITOR_WORDWRAP = "editor_wordwrap"
-private const val KEY_EDITOR_COMPLETION = "editor_completion"
-private const val KEY_EDITOR_LINE_NUMBER = "editor_line_number"
-private const val KEY_EDITOR_HIGHLIGHT_LINE = "editor_highlight_line"
-private const val KEY_EDITOR_NON_PRINTABLE = "editor_non_printable"
-private const val KEY_EDITOR_FONT_SIZE = "editor_font_size"
-private const val KEY_EDITOR_SEARCH_MATCH_CASE = "editor_search_match_case"
-private const val KEY_EDITOR_SEARCH_WHOLE_WORD = "editor_search_whole_word"
-private const val KEY_EDITOR_SEARCH_REGEX = "editor_search_regex"
-
-/** 文件管理器配置存储 */
+/**
+ * 文件管理器配置读取门面。
+ *
+ * 键名、默认值、类型与所属页面统一在 [FileManagerSettingSpecs] 中登记；
+ * 存储仍为独立 MMKV `zalith_file_manager`（单进程模式），保证旧数据直接沿用。
+ */
 object FmConfig {
-    private const val MMKV_ID = "zalith_file_manager"
-
-    private fun mmkv(): MMKV = MMKV.mmkvWithID(MMKV_ID, MMKV.SINGLE_PROCESS_MODE)
-
     /** 设置是否显示隐藏文件 */
-    fun setShowHidden(value: Boolean) {
-        mmkv().putBoolean(KEY_SHOW_HIDDEN, value)
-    }
+    fun setShowHidden(value: Boolean) = FileManagerSettingSpecs.showHidden.write(value)
 
     /** 是否显示隐藏文件 */
-    fun showHidden(): Boolean = mmkv().decodeBool(KEY_SHOW_HIDDEN, true)
+    fun showHidden(): Boolean = FileManagerSettingSpecs.showHidden.read()
 
     /** 设置主列表的排序字段 */
-    fun setSortField(value: String) {
-        mmkv().putString(KEY_SORT_FIELD, value)
-    }
+    fun setSortField(value: String) = FileManagerSettingSpecs.sortField.write(value)
 
     /** 主列表排序字段 */
-    fun sortField(): String = mmkv().decodeString(KEY_SORT_FIELD) ?: SortField.NAME.name
+    fun sortField(): String = FileManagerSettingSpecs.sortField.read()
 
     /** 设置主列表是否升序排序 */
-    fun setSortAscending(value: Boolean) {
-        mmkv().putBoolean(KEY_SORT_ASC, value)
-    }
+    fun setSortAscending(value: Boolean) = FileManagerSettingSpecs.sortAscending.write(value)
 
     /** 主列表是否升序排序 */
-    fun sortAscending(): Boolean = mmkv().decodeBool(KEY_SORT_ASC, true)
+    fun sortAscending(): Boolean = FileManagerSettingSpecs.sortAscending.read()
 
     /** 设置主列表是否目录优先 */
-    fun setFolderFirst(value: Boolean) {
-        mmkv().putBoolean(KEY_FOLDER_FIRST, value)
-    }
+    fun setFolderFirst(value: Boolean) = FileManagerSettingSpecs.folderFirst.write(value)
 
     /** 主列表是否目录优先 */
-    fun folderFirst(): Boolean = mmkv().decodeBool(KEY_FOLDER_FIRST, true)
+    fun folderFirst(): Boolean = FileManagerSettingSpecs.folderFirst.read()
 
     /** 设置回收站列表的排序字段 */
-    fun setTrashSortField(value: String) {
-        mmkv().putString(KEY_TRASH_SORT_FIELD, value)
-    }
+    fun setTrashSortField(value: String) = FileManagerSettingSpecs.trashSortField.write(value)
 
     /** 回收站列表排序字段 */
-    fun trashSortField(): String = mmkv().decodeString(KEY_TRASH_SORT_FIELD) ?: TrashSortField.DELETED.name
+    fun trashSortField(): String = FileManagerSettingSpecs.trashSortField.read()
 
     /** 设置回收站列表是否升序排序 */
-    fun setTrashSortAscending(value: Boolean) {
-        mmkv().putBoolean(KEY_TRASH_SORT_ASC, value)
-    }
+    fun setTrashSortAscending(value: Boolean) = FileManagerSettingSpecs.trashSortAscending.write(value)
 
     /** 回收站列表是否升序排序 */
-    fun trashSortAscending(): Boolean = mmkv().decodeBool(KEY_TRASH_SORT_ASC, false)
+    fun trashSortAscending(): Boolean = FileManagerSettingSpecs.trashSortAscending.read()
 
     /** 设置回收站列表是否目录优先 */
-    fun setTrashFolderFirst(value: Boolean) {
-        mmkv().putBoolean(KEY_TRASH_FOLDER_FIRST, value)
-    }
+    fun setTrashFolderFirst(value: Boolean) = FileManagerSettingSpecs.trashFolderFirst.write(value)
 
     /** 回收站列表是否目录优先 */
-    fun trashFolderFirst(): Boolean = mmkv().decodeBool(KEY_TRASH_FOLDER_FIRST, true)
+    fun trashFolderFirst(): Boolean = FileManagerSettingSpecs.trashFolderFirst.read()
 
     /** 设置编辑器自动换行 */
-    fun setEditorWordwrap(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_WORDWRAP, value)
-    }
+    fun setEditorWordwrap(value: Boolean) = FileManagerSettingSpecs.editorWordwrap.write(value)
 
     /** 编辑器自动换行 */
-    fun editorWordwrap(): Boolean = mmkv().decodeBool(KEY_EDITOR_WORDWRAP, true)
+    fun editorWordwrap(): Boolean = FileManagerSettingSpecs.editorWordwrap.read()
 
     /** 设置编辑器代码补全开关 */
-    fun setEditorCompletionEnabled(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_COMPLETION, value)
-    }
+    fun setEditorCompletionEnabled(value: Boolean) = FileManagerSettingSpecs.editorCompletionEnabled.write(value)
 
     /** 编辑器代码补全开关 */
-    fun editorCompletionEnabled(): Boolean = mmkv().decodeBool(KEY_EDITOR_COMPLETION, true)
+    fun editorCompletionEnabled(): Boolean = FileManagerSettingSpecs.editorCompletionEnabled.read()
 
     /** 设置编辑器显示行号 */
-    fun setEditorLineNumber(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_LINE_NUMBER, value)
-    }
+    fun setEditorLineNumber(value: Boolean) = FileManagerSettingSpecs.editorLineNumber.write(value)
 
     /** 编辑器显示行号 */
-    fun editorLineNumber(): Boolean = mmkv().decodeBool(KEY_EDITOR_LINE_NUMBER, true)
+    fun editorLineNumber(): Boolean = FileManagerSettingSpecs.editorLineNumber.read()
 
     /** 设置编辑器当前行高亮 */
-    fun setEditorHighlightLine(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_HIGHLIGHT_LINE, value)
-    }
+    fun setEditorHighlightLine(value: Boolean) = FileManagerSettingSpecs.editorHighlightLine.write(value)
 
     /** 编辑器当前行高亮 */
-    fun editorHighlightLine(): Boolean = mmkv().decodeBool(KEY_EDITOR_HIGHLIGHT_LINE, true)
+    fun editorHighlightLine(): Boolean = FileManagerSettingSpecs.editorHighlightLine.read()
 
     /** 设置编辑器显示不可见字符 */
-    fun setEditorNonPrintable(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_NON_PRINTABLE, value)
-    }
+    fun setEditorNonPrintable(value: Boolean) = FileManagerSettingSpecs.editorNonPrintable.write(value)
 
     /** 编辑器显示不可见字符 */
-    fun editorNonPrintable(): Boolean = mmkv().decodeBool(KEY_EDITOR_NON_PRINTABLE, false)
+    fun editorNonPrintable(): Boolean = FileManagerSettingSpecs.editorNonPrintable.read()
 
     /** 设置编辑器字号（px，0 表示未设置使用默认值） */
-    fun setEditorFontSize(value: Float) {
-        mmkv().putFloat(KEY_EDITOR_FONT_SIZE, value)
-    }
+    fun setEditorFontSize(value: Float) = FileManagerSettingSpecs.editorFontSize.write(value)
 
     /** 编辑器字号（px，0 表示未设置使用默认值） */
-    fun editorFontSize(): Float = mmkv().decodeFloat(KEY_EDITOR_FONT_SIZE, 0f)
+    fun editorFontSize(): Float = FileManagerSettingSpecs.editorFontSize.read()
 
     /** 设置搜索区分大小写 */
-    fun setEditorSearchMatchCase(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_SEARCH_MATCH_CASE, value)
-    }
+    fun setEditorSearchMatchCase(value: Boolean) = FileManagerSettingSpecs.editorSearchMatchCase.write(value)
 
     /** 搜索区分大小写 */
-    fun editorSearchMatchCase(): Boolean = mmkv().decodeBool(KEY_EDITOR_SEARCH_MATCH_CASE, false)
+    fun editorSearchMatchCase(): Boolean = FileManagerSettingSpecs.editorSearchMatchCase.read()
 
     /** 设置搜索全字匹配 */
-    fun setEditorSearchWholeWord(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_SEARCH_WHOLE_WORD, value)
-    }
+    fun setEditorSearchWholeWord(value: Boolean) = FileManagerSettingSpecs.editorSearchWholeWord.write(value)
 
     /** 搜索全字匹配 */
-    fun editorSearchWholeWord(): Boolean = mmkv().decodeBool(KEY_EDITOR_SEARCH_WHOLE_WORD, false)
+    fun editorSearchWholeWord(): Boolean = FileManagerSettingSpecs.editorSearchWholeWord.read()
 
     /** 设置搜索正则表达式 */
-    fun setEditorSearchRegex(value: Boolean) {
-        mmkv().putBoolean(KEY_EDITOR_SEARCH_REGEX, value)
-    }
+    fun setEditorSearchRegex(value: Boolean) = FileManagerSettingSpecs.editorSearchRegex.write(value)
 
     /** 搜索正则表达式 */
-    fun editorSearchRegex(): Boolean = mmkv().decodeBool(KEY_EDITOR_SEARCH_REGEX, false)
+    fun editorSearchRegex(): Boolean = FileManagerSettingSpecs.editorSearchRegex.read()
 
     enum class SortField { NAME, SIZE, MODIFIED }
 

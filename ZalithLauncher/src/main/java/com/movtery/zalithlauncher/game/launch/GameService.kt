@@ -29,14 +29,13 @@ import com.movtery.zalithlauncher.notification.NOTIFICATION_ID_GAME_SERVICE
 import com.movtery.zalithlauncher.notification.DownloadLiveUpdate
 import com.movtery.zalithlauncher.ui.activities.VMActivity
 import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 private const val TAG = "GameService"
 
 class GameService : Service() {
     companion object {
         const val EXTRA_GAME_VERSION = "extra_game_version"
-        private const val PREFS = "game_live_update"
-        private const val KEY_VERSION = "game_version_label"
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -50,7 +49,7 @@ class GameService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 记录游戏版本号，胶囊显示用；服务重建时也能恢复
         intent?.getStringExtra(EXTRA_GAME_VERSION)?.takeIf { it.isNotBlank() }?.let { label ->
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_VERSION, label).apply()
+            RuntimeStateSettingSpecs.gameLiveUpdateVersionLabel.write(this, label)
         }
         //确保服务处于前台
         startForegroundNotification()
@@ -80,8 +79,7 @@ class GameService : Service() {
         )
 
         // 实况胶囊：版本号 + “游戏在后台运行中”（Live Updates/小米焦点通知，降级普通通知）
-        val versionLabel = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString(KEY_VERSION, null)
+        val versionLabel = RuntimeStateSettingSpecs.gameLiveUpdateVersionLabel.read(this)
         val notification: Notification = DownloadLiveUpdate.gameRunningNotification(
             this, versionLabel, contentIntent
         )

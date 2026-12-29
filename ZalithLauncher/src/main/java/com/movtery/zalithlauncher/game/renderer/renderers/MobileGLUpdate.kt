@@ -16,6 +16,9 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 
 import android.os.Build
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.io.ContentLimitExceededException
+import com.movtery.zalithlauncher.utils.io.copyToLimited
+import com.movtery.zalithlauncher.utils.io.readBytesLimited
 import com.movtery.zalithlauncher.utils.logging.Logger
 import org.json.JSONObject
 import java.io.File
@@ -38,6 +41,15 @@ object MobileGLUpdate {
 
     private const val RELEASE_API =
         "https://api.github.com/repos/tfgh6/MobileGL-Android-Plugin/releases/latest"
+
+    /** GitHub release 元数据响应上限 */
+    private const val MAX_METADATA_BYTES = 4L * 1024 * 1024
+
+    /** 官方 release APK 响应上限 */
+    private const val MAX_APK_BYTES = 512L * 1024 * 1024
+
+    /** 提取出的单个组件库大小上限 */
+    private const val MAX_LIBRARY_BYTES = 64L * 1024 * 1024
 
     data class UpdatedLibraries(
         val core: File,
@@ -121,6 +133,9 @@ object MobileGLUpdate {
                 val name = asset.optString("name")
                 if (name.equals("MobileGL_UI.apk", ignoreCase = true)) {
                     apkUrl = asset.optString("browser_download_url")
+                    // 注意：GitHub 资产 digest 是整个 APK 的摘要，不能拿来和
+                    // 解压出的单个 .so 比对；组件完整性靠下面的 ELF 校验 +
+                    // 整组 SHA-256 落盘钉住（updatedLibraries 每次复验）。
                     break
                 }
             }
@@ -184,7 +199,12 @@ object MobileGLUpdate {
         }
         try {
             check(conn.responseCode == 200) { "HTTP ${conn.responseCode} from GitHub API" }
-            return conn.inputStream.bufferedReader().readText()
+            if (conn.contentLengthLong > MAX_METADATA_BYTES) {
+                throw ContentLimitExceededException(MAX_METADATA_BYTES, "GitHub release metadata", conn.contentLengthLong)
+            }
+            return conn.inputStream.use { input ->
+                String(input.readBytesLimited(MAX_METADATA_BYTES, "GitHub release metadata"), Charsets.UTF_8)
+            }
         } finally {
             conn.disconnect()
         }
@@ -206,12 +226,20 @@ object MobileGLUpdate {
         }
         try {
             check(conn.responseCode in 200..299) { "HTTP ${conn.responseCode} downloading release" }
+            if (conn.contentLengthLong > MAX_APK_BYTES) {
+                throw ContentLimitExceededException(MAX_APK_BYTES, "MobileGL release APK", conn.contentLengthLong)
+            }
             ZipInputStream(conn.inputStream.buffered()).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null && wanted.isNotEmpty()) {
                     val dest = wanted.remove(entry.name)
                     if (dest != null) {
-                        dest.outputStream().use { out -> zip.copyTo(out, 64 * 1024) }
+                        if (entry.size > MAX_LIBRARY_BYTES) {
+                            throw ContentLimitExceededException(MAX_LIBRARY_BYTES, "MobileGL library entry", entry.size)
+                        }
+                        dest.outputStream().use { out ->
+                            zip.copyToLimited(out, MAX_LIBRARY_BYTES, "MobileGL library entry")
+                        }
                     }
                     entry = zip.nextEntry
                 }

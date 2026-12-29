@@ -18,71 +18,34 @@
 
 package com.movtery.zalithlauncher.setting
 
-import android.os.Parcelable
-import androidx.compose.ui.geometry.Offset
+import com.movtery.zalithlauncher.setting.catalog.LauncherSettingSpec
 import com.movtery.zalithlauncher.setting.unit.AbstractSettingUnit
-import com.movtery.zalithlauncher.setting.unit.BooleanSettingUnit
-import com.movtery.zalithlauncher.setting.unit.DEFAULT_FLOAT_RANGE
-import com.movtery.zalithlauncher.setting.unit.DEFAULT_INT_RANGE
-import com.movtery.zalithlauncher.setting.unit.DEFAULT_LONG_RANGE
-import com.movtery.zalithlauncher.setting.unit.EnumSettingUnit
-import com.movtery.zalithlauncher.setting.unit.FloatSettingUnit
-import com.movtery.zalithlauncher.setting.unit.IntSettingUnit
-import com.movtery.zalithlauncher.setting.unit.LongSettingUnit
-import com.movtery.zalithlauncher.setting.unit.NullableIntSettingUnit
-import com.movtery.zalithlauncher.setting.unit.OffsetSettingUnit
-import com.movtery.zalithlauncher.setting.unit.StringListSettingUnit
-import com.movtery.zalithlauncher.setting.unit.StringSettingUnit
-import com.movtery.zalithlauncher.setting.unit.parcelableSettingUnit
 
+/**
+ * 设置分组绑定基类。
+ *
+ * 设置项本身不再在这里声明：key、默认值、类型与所属页面统一来自
+ * [com.movtery.zalithlauncher.setting.catalog.SettingsCatalog]，
+ * 这里只收集已绑定的单元，供 [loadAllSettings] 的 reloadAll 刷新使用。
+ */
 abstract class SettingsRegistry {
-    protected val refreshableList = mutableListOf<AbstractSettingUnit<*>>()
+    private val boundUnits = mutableListOf<AbstractSettingUnit<*>>()
+    private val boundSpecList = mutableListOf<LauncherSettingSpec<*, *>>()
 
-    fun reloadAll() = refreshableList.forEach { unit ->
+    /** 本分组已绑定的设置规格（供注册表完整性单测核对）。 */
+    val boundSpecs: List<LauncherSettingSpec<*, *>> get() = boundSpecList
+
+    fun reloadAll() = boundUnits.forEach { unit ->
         if (unit.isMaterialized) unit.init()
     }
 
-    protected fun boolSetting(key: String, def: Boolean) =
-        BooleanSettingUnit(key, def).also { refreshableList.add(it) }
-
-    protected fun intSetting(key: String, def: Int, valueRange: IntRange = DEFAULT_INT_RANGE) =
-        IntSettingUnit(key, def, valueRange).also { refreshableList.add(it) }
-
-    protected fun intSetting(key: String, def: Int, min: Int = Int.MIN_VALUE, max: Int = Int.MAX_VALUE) =
-        IntSettingUnit(key, def, min..max).also { refreshableList.add(it) }
-
-    protected fun intSetting(key: String, def: Int?, valueRange: IntRange = DEFAULT_INT_RANGE) =
-        NullableIntSettingUnit(key, def, valueRange).also { refreshableList.add(it) }
-
-    protected fun intSetting(key: String, def: Int?, min: Int = Int.MIN_VALUE, max: Int = Int.MAX_VALUE) =
-        NullableIntSettingUnit(key, def, min..max).also { refreshableList.add(it) }
-
-    protected fun floatSetting(key: String, def: Float, valueRange: ClosedFloatingPointRange<Float> = DEFAULT_FLOAT_RANGE) =
-        FloatSettingUnit(key, def, valueRange).also { refreshableList.add(it) }
-
-    protected fun floatSetting(key: String, def: Float, min: Float = Float.MIN_VALUE, max: Float = Float.MAX_VALUE) =
-        FloatSettingUnit(key, def, min..max).also { refreshableList.add(it) }
-
-    protected fun longSetting(key: String, def: Long, valueRange: LongRange = DEFAULT_LONG_RANGE) =
-        LongSettingUnit(key, def, valueRange).also { refreshableList.add(it) }
-
-    protected fun longSetting(key: String, def: Long, min: Long = Long.MIN_VALUE, max: Long = Long.MAX_VALUE) =
-        LongSettingUnit(key, def, min..max).also { refreshableList.add(it) }
-
-    protected fun offsetSetting(key: String, def: Offset) =
-        OffsetSettingUnit(key, def).also { refreshableList.add(it) }
-
-    protected fun stringSetting(key: String, def: String) =
-        StringSettingUnit(key, def).also { refreshableList.add(it) }
-
-    protected fun stringListSetting(key: String, def: List<String>) =
-        StringListSettingUnit(key, def).also { refreshableList.add(it) }
-
-    protected inline fun <reified E : Enum<E>> enumSetting(key: String, def: E, legacyNames: Map<String, E> = emptyMap()) =
-        EnumSettingUnit(key, def) { raw ->
-            enumValues<E>().firstOrNull { it.name == raw } ?: legacyNames[raw]
-        }.also { refreshableList.add(it) }
-
-    protected inline fun <reified E: Parcelable> parcelableSetting(key: String, def: E) =
-        parcelableSettingUnit(key, def).also { refreshableList.add(it) }
+    protected fun <V, U : AbstractSettingUnit<V>> register(spec: LauncherSettingSpec<V, U>): U {
+        require(boundSpecList.none { it === spec }) {
+            "设置项 ${spec.owner} 被重复绑定"
+        }
+        val unit = spec.unit
+        boundUnits.add(unit)
+        boundSpecList.add(spec)
+        return unit
+    }
 }

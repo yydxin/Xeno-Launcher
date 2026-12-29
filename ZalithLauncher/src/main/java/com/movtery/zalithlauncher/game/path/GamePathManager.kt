@@ -21,13 +21,16 @@ package com.movtery.zalithlauncher.game.path
 import android.content.Context
 import android.os.Environment
 import com.movtery.zalithlauncher.database.AppDatabase
+import com.movtery.zalithlauncher.database.DataResult
+import com.movtery.zalithlauncher.database.repository.GamePathRepository
+import com.movtery.zalithlauncher.database.repository.RoomGamePathRepository
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.utils.canHandlePermission
 import com.movtery.zalithlauncher.utils.hasStoragePermission
+import com.movtery.zalithlauncher.utils.error.AppError
 import com.movtery.zalithlauncher.utils.logging.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,12 +76,14 @@ object GamePathManager {
      */
     fun getUserPath(): String = File(_currentPath.value).parentFile!!.absolutePath
 
-    private lateinit var database: AppDatabase
-    private lateinit var gamePathDao: GamePathDao
+    private lateinit var gamePathRepository: GamePathRepository
 
     fun initialize(context: Context) {
-        database = AppDatabase.getInstance(context)
-        gamePathDao = database.gamePathDao()
+        gamePathRepository = RoomGamePathRepository(AppDatabase.getInstance(context).gamePathDao())
+    }
+
+    private fun logError(message: String, error: AppError) {
+        Logger.error(TAG, "$message: ${error.message}", error.cause)
     }
 
     fun reloadPath() {
@@ -90,10 +95,9 @@ object GamePathManager {
                 //添加默认游戏目录
                 newValue.add(0, GamePath(DEFAULT_ID, "", defaultGamePath))
 
-                run parseConfig@{
-                    //从数据库中加载游戏目录
-                    val paths = gamePathDao.getAllPaths()
-                    newValue.addAll(paths.sortedBy { it.title })
+                when (val result = gamePathRepository.getAllPaths()) {
+                    is DataResult.Success -> newValue.addAll(result.value.sortedBy { it.title })
+                    is DataResult.Failure -> logError("Failed to load game paths", result.error)
                 }
 
                 _gamePathData.update { newValue }
@@ -228,12 +232,9 @@ object GamePathManager {
 
     private fun savePath(path: GamePath) {
         scope.launch {
-            runCatching {
-                gamePathDao.savePath(path)
-                Logger.info(TAG, "Saved game path: ${path.path}")
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                Logger.error(TAG, "Failed to save game path config!", e)
+            when (val result = gamePathRepository.savePath(path)) {
+                is DataResult.Success -> Logger.info(TAG, "Saved game path: ${path.path}")
+                is DataResult.Failure -> logError("Failed to save game path config", result.error)
             }
             reloadPath()
         }
@@ -241,8 +242,10 @@ object GamePathManager {
 
     private fun deletePath(path: GamePath) {
         scope.launch {
-            gamePathDao.deletePath(path)
-            reloadPath()
+            when (val result = gamePathRepository.deletePath(path)) {
+                is DataResult.Success -> reloadPath()
+                is DataResult.Failure -> logError("Failed to delete game path config", result.error)
+            }
         }
     }
 }

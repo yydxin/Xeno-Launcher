@@ -18,131 +18,34 @@
 
 package com.movtery.zalithlauncher.setting
 
-import android.os.Build
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import com.materialkolor.PaletteStyle
-import com.movtery.zalithlauncher.setting.enums.ActionMenuSide
-import com.movtery.zalithlauncher.setting.enums.AppLanguage
-import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
-import com.movtery.zalithlauncher.setting.enums.DarkMode
-import com.movtery.zalithlauncher.setting.enums.MirrorSourceType
-import com.movtery.zalithlauncher.setting.enums.TitlePosition
-import com.movtery.zalithlauncher.ui.theme.ColorThemeType
+import com.movtery.zalithlauncher.setting.catalog.LauncherSettingSpecs
 
+/**
+ * LauncherSettings 的对外引用入口。
+ *
+ * 所有 key、默认值、类型、取值范围与所属页面统一定义在
+ * [com.movtery.zalithlauncher.setting.catalog.LauncherSettingSpecs]，本对象只负责绑定与暴露，
+ * 保持原有属性名和单元类型不变，调用方无需改动。
+ */
 object LauncherSettings : SettingsRegistry() {
-    /**
-     * 颜色主题色
-     * Android 12+ 默认动态主题色
-     */
-    val launcherColorTheme = enumSetting(
-        "launcherColorTheme",
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ColorThemeType.DYNAMIC
-        else ColorThemeType.EMBERMIRE
-    )
-
-    /**
-     * 自定义颜色主题色
-     */
-    val launcherCustomColor = intSetting("launcherCustomColor", Color.Blue.toArgb())
-
-    /**
-     * 自定义颜色配色风格
-     */
-    val launcherCustomPaletteStyle = enumSetting("launcherCustomPaletteStyle", PaletteStyle.TonalSpot)
-
-    /**
-     * 启动器UI深色主题
-     */
-    val launcherDarkMode = enumSetting("launcherDarkMode", DarkMode.FollowSystem)
-
-    /**
-     * 启动器语言
-     */
-    val launcherLanguage = enumSetting("launcherLanguage", AppLanguage.FOLLOW_SYSTEM)
-
-    /**
-     * 启动器部分屏幕全屏
-     */
-    val launcherFullScreen = boolSetting("launcherFullScreen", true)
-
-    /**
-     * 持续型节日彩蛋效果
-     */
-    val launcherFestivalEffects = boolSetting("launcherFestivalEffects", true)
-
-    /**
-     * 首页顶栏标题（启动器名）是否显示；关闭只隐藏首页标题，
-     * 设置/下载等子页面的标题不受影响
-     */
-    val showHomeTitle = boolSetting("showHomeTitle", true)
-
-    /**
-     * 顶栏标题位置（靠左与 ZL2 一致 / 居中），所有页面共用
-     */
-    val titlePosition = enumSetting("titlePosition", TitlePosition.START)
-
-    /**
-     * 启用页面切换动画
-     */
-    val launcherSwapAnimEnabled = boolSetting("launcherSwapAnimEnabled", true)
-
-    /**
-     * 动画速度
-     */
-    val launcherAnimateSpeedLevel = intSetting("launcherAnimateSpeedLevel", 10, 1..30)
-
-    /**
-     * 主界面操作菜单的停泊侧
-     */
-    val launcherActionMenuSide = enumSetting("launcherActionMenuSide", ActionMenuSide.END)
-
-    /**
-     * 启动器任务菜单是否展开
-     */
-    val launcherTaskMenuExpanded = boolSetting("launcherTaskMenuExpanded", true)
-
-    /**
-     * 启动器背景元素不透明度
-     */
-    val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)
-
-    /**
-     * 启动器视频背景音量
-     */
-    val videoBackgroundVolume = intSetting("videoBackgroundVolume", 0, 0..100)
-
-    /**
-     * 启动器背景模糊效果
-     */
-    val backgroundBlur = intSetting("backgroundBlur", 0, 0..40)
-
-    /**
-     * 启动器背景模糊效果类型
-     */
-    val backgroundBlurType = enumSetting("backgroundBlurType", BackgroundBlur.Background)
-
-    /**
-     * 启动器日志保留天数
-     */
-    val launcherLogRetentionDays = intSetting("launcherLogRetentionDays", 7, 1..14)
-
-    /**
-     * 游戏内容下载源
-     */
-    val gameDownloadSource = enumSetting(
-        "gameDownloadSource",
-        MirrorSourceType.AUTO,
-        MirrorSourceType.LEGACY_NAMES
-    )
-
-    /**
-     * 资源平台下载源
-     */
-    val addonPlatformSource = enumSetting(
-        //历史遗留键名，保留原值以兼容旧版本数据
-        "assetPlatformSource",
-        MirrorSourceType.AUTO,
-        MirrorSourceType.LEGACY_NAMES
-    )
+    val launcherColorTheme = register(LauncherSettingSpecs.launcherColorTheme)
+    val launcherCustomColor = register(LauncherSettingSpecs.launcherCustomColor)
+    val launcherCustomPaletteStyle = register(LauncherSettingSpecs.launcherCustomPaletteStyle)
+    val launcherDarkMode = register(LauncherSettingSpecs.launcherDarkMode)
+    val launcherLanguage = register(LauncherSettingSpecs.launcherLanguage)
+    val launcherFullScreen = register(LauncherSettingSpecs.launcherFullScreen)
+    val launcherFestivalEffects = register(LauncherSettingSpecs.launcherFestivalEffects)
+    val showHomeTitle = register(LauncherSettingSpecs.showHomeTitle)
+    val titlePosition = register(LauncherSettingSpecs.titlePosition)
+    val launcherSwapAnimEnabled = register(LauncherSettingSpecs.launcherSwapAnimEnabled)
+    val launcherAnimateSpeedLevel = register(LauncherSettingSpecs.launcherAnimateSpeedLevel)
+    val launcherActionMenuSide = register(LauncherSettingSpecs.launcherActionMenuSide)
+    val launcherTaskMenuExpanded = register(LauncherSettingSpecs.launcherTaskMenuExpanded)
+    val launcherBackgroundOpacity = register(LauncherSettingSpecs.launcherBackgroundOpacity)
+    val videoBackgroundVolume = register(LauncherSettingSpecs.videoBackgroundVolume)
+    val backgroundBlur = register(LauncherSettingSpecs.backgroundBlur)
+    val backgroundBlurType = register(LauncherSettingSpecs.backgroundBlurType)
+    val launcherLogRetentionDays = register(LauncherSettingSpecs.launcherLogRetentionDays)
+    val gameDownloadSource = register(LauncherSettingSpecs.gameDownloadSource)
+    val addonPlatformSource = register(LauncherSettingSpecs.addonPlatformSource)
 }

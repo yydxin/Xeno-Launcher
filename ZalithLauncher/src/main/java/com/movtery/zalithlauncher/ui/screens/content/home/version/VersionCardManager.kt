@@ -24,7 +24,6 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.utils.hasStoragePermission
 import com.movtery.zalithlauncher.utils.logging.Logger
-import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 private const val TAG = "VersionCardManager"
 
@@ -77,9 +77,6 @@ object VersionCardManager {
     const val DIR_TYPE_DEFAULT = "default"
     const val DIR_TYPE_CUSTOM = "custom"
 
-    private const val KEY_RECORDS = "versionCards"
-
-    private val mmkv: MMKV by lazy { MMKV.mmkvWithID("home_version_cards") }
     private val gson = Gson()
     private val scope = CoroutineScope(Dispatchers.IO)
 
@@ -193,7 +190,7 @@ object VersionCardManager {
     }
 
     private fun loadRecords(): List<VersionCardRecord> {
-        val json = mmkv.decodeString(KEY_RECORDS, "").orEmpty()
+        val json = RuntimeStateSettingSpecs.homeVersionCards.read()
         if (json.isBlank()) return emptyList()
         return runCatching {
             gson.fromJson(json, Array<VersionCardRecordDto>::class.java)
@@ -207,6 +204,6 @@ object VersionCardManager {
 
     private fun saveRecords() {
         val json = gson.toJson(_cards.value.map { VersionCardRecordDto.fromRecord(it.record) })
-        mmkv.encode(KEY_RECORDS, json)
+        RuntimeStateSettingSpecs.homeVersionCards.write(json)
     }
 }

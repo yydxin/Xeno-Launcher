@@ -30,7 +30,6 @@ import com.movtery.zalithlauncher.utils.hasStoragePermission
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.ServerAddress
 import com.movtery.zalithlauncher.utils.string.stripColorCodes
-import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Base64
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 private const val TAG = "ServerCardManager"
 
@@ -119,9 +119,6 @@ object ServerCardManager {
     /** 自动刷新的冷却间隔 */
     private const val REFRESH_COOLDOWN_MS = 15_000L
 
-    private const val KEY_RECORDS = "serverCards"
-
-    private val mmkv: MMKV by lazy { MMKV.mmkvWithID("home_server_cards") }
     private val gson = Gson()
     private val scope = CoroutineScope(Dispatchers.IO)
 
@@ -414,7 +411,7 @@ object ServerCardManager {
     }
 
     private fun loadRecords(): List<ServerCardRecord> {
-        val json = mmkv.decodeString(KEY_RECORDS, "").orEmpty()
+        val json = RuntimeStateSettingSpecs.homeServerCards.read()
         if (json.isBlank()) return emptyList()
         return runCatching {
             gson.fromJson(json, Array<ServerCardRecordDto>::class.java)
@@ -428,6 +425,6 @@ object ServerCardManager {
 
     private fun saveRecords() {
         val json = gson.toJson(_cards.value.map { ServerCardRecordDto.fromRecord(it.record) })
-        mmkv.encode(KEY_RECORDS, json)
+        RuntimeStateSettingSpecs.homeServerCards.write(json)
     }
 }

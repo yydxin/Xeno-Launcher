@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.filemanager.logic.extract
 import com.movtery.zalithlauncher.filemanager.logic.entry.ArchiveType
 import com.movtery.zalithlauncher.filemanager.logic.ops.FilePermissions
 import com.movtery.zalithlauncher.filemanager.os.FmLog
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,6 +82,8 @@ object Extractor {
                 throw e
             } catch (e: Exception) {
                 if (e is ArchivePasswordException) throw e
+                //路径穿越是确定的安全拒绝，不应当降级成“换一种格式再试”
+                if (e is SecurityException) throw e
                 if (isPasswordError(e)) throw passwordException(options, e)
                 FmLog.warn(TAG, "Extract failed as $type, trying next format", e)
             }
@@ -269,7 +272,7 @@ object Extractor {
                     checkCancel()
                     val name = header.fileName
                     val relative = safeRelative(name) ?: continue
-                    val target = outputDir.resolve(relative)
+                    val target = resolveTarget(outputDir, relative, name)
                     if (header.isDirectory) {
                         Files.createDirectories(target)
                         FilePermissions.apply(target)
@@ -380,7 +383,7 @@ object Extractor {
         onBytesN: (Int) -> Unit
     ) {
         val relative = safeRelative(entry.name) ?: return
-        val target = outputDir.resolve(relative)
+        val target = resolveTarget(outputDir, relative, entry.name)
 
         if (entry.isDirectory) {
             withContext(Dispatchers.IO) {
@@ -435,7 +438,7 @@ object Extractor {
                         checkCancel()
                         val entry = tar.nextEntry ?: break
                         val relative = safeRelative(entry.name) ?: continue
-                        val target = outputDir.resolve(relative)
+                        val target = resolveTarget(outputDir, relative, entry.name)
                         if (entry.isDirectory) {
                             Files.createDirectories(target)
                             FilePermissions.apply(target)
@@ -516,6 +519,17 @@ object Extractor {
         val idx = cleaned.indexOf('/')
         val first = if (idx < 0) cleaned else cleaned.substring(0, idx)
         return first.takeIf { it.isNotBlank() && it != "." && it != ".." }
+    }
+
+    /**
+     * 解析压缩包条目的安全落点：规范化后必须仍位于 [outputDir] 内，
+     * 同时拒绝经由目标目录内已有符号链接逃逸到目录外的情况。
+     */
+    private fun resolveTarget(outputDir: Path, relative: Path, entryName: String): Path {
+        val root = outputDir.toAbsolutePath().normalize()
+        val resolved = root.resolve(relative).toFile().resolveInside(root.toFile())
+            ?: throw SecurityException("Illegal path outside output directory: $entryName")
+        return resolved.toPath()
     }
 
     private fun safeRelative(entryName: String): Path? {

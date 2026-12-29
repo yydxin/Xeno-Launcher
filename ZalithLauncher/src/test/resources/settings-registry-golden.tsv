@@ -1,0 +1,217 @@
+# owner	storage	key	type	defaultText	rangeText
+AllSettings.rayTracingEnabled	XenoLauncher	rayTracingEnabled	BOOLEAN	false	
+AllSettings.rayTracingQuality	XenoLauncher	rayTracingQuality	ENUM	MEDIUM	
+AllSettings.rtEffectShadows	XenoLauncher	rtEffectShadows	BOOLEAN	true	
+AllSettings.rtEffectReflections	XenoLauncher	rtEffectReflections	BOOLEAN	true	
+AllSettings.rtEffectAmbientOcclusion	XenoLauncher	rtEffectAmbientOcclusion	BOOLEAN	true	
+AllSettings.glassTheme	XenoLauncher	glassTheme	ENUM	DEFAULT	
+AllSettings.glassConfigJson	XenoLauncher	glassConfigJson	STRING		
+AllSettings.glassLiquidComponents	XenoLauncher	glassLiquidComponents	BOOLEAN	false	
+AllSettings.glassFloatingTopBar	XenoLauncher	glassFloatingTopBar	BOOLEAN	true	
+AllSettings.glassStyle	XenoLauncher	glassStyle	INT	0	-2147483648..2147483647
+AllSettings.glassFloatingSideBar	XenoLauncher	glassFloatingSideBar	BOOLEAN	true	
+AllSettings.glassNavStyleAlh	XenoLauncher	glassNavStyleAlh	BOOLEAN	true	
+AllSettings.glassNavSmallCapsule	XenoLauncher	glassNavSmallCapsule	BOOLEAN	false	
+AllSettings.glassScopeAbout	XenoLauncher	glassScopeAbout	BOOLEAN	true	
+AllSettings.glassScopeLauncher	XenoLauncher	glassScopeLauncher	BOOLEAN	true	
+AllSettings.glassScopeControl	XenoLauncher	glassScopeControl	BOOLEAN	true	
+AllSettings.glassScopeLauncherSettings	XenoLauncher	glassScopeLauncherSettings	BOOLEAN	true	
+AllSettings.glassNavLabelsOnPress	XenoLauncher	glassNavLabelsOnPress	BOOLEAN	false	
+AllSettings.animationStyle	XenoLauncher	animationStyle	ENUM	FADE	
+AllSettings.glassScopeCards	XenoLauncher	glassScopeCards	BOOLEAN	true	
+AllSettings.glassScopeButtons	XenoLauncher	glassScopeButtons	BOOLEAN	true	
+AllSettings.glassScopeDialogs	XenoLauncher	glassScopeDialogs	BOOLEAN	true	
+AllSettings.glassScopeTopBar	XenoLauncher	glassScopeTopBar	BOOLEAN	true	
+AllSettings.glassScopeSideBar	XenoLauncher	glassScopeBottomBar	BOOLEAN	true	
+AllSettings.glassTierOverride	XenoLauncher	glassTierOverride	ENUM	AUTO	
+AllSettings.glassAutoDowngrade	XenoLauncher	glassAutoDowngrade	BOOLEAN	true	
+AllSettings.performancePreset	XenoLauncher	communityPerformancePreset	STRING		
+AllSettings.performancePresetSelected	XenoLauncher	communityPerformancePresetSelected	BOOLEAN	false	
+AllSettings.presetRenderDistance	XenoLauncher	communityPresetRenderDistance	INT	0	-2147483648..2147483647
+AllSettings.presetMaxFps	XenoLauncher	communityPresetMaxFps	INT	0	-2147483648..2147483647
+AllSettings.gamepadInputModePrompted	XenoLauncher	gamepadInputModePrompted	BOOLEAN	false	
+AllSettings.launcherAnimateSpeed	XenoLauncher	launcherAnimateSpeed	INT	5	0..10
+AllSettings.launcherAnimateExtent	XenoLauncher	launcherAnimateExtent	INT	5	0..10
+AllSettings.launcherSwapAnimateType	XenoLauncher	launcherSwapAnimateType	ENUM	JELLY_BOUNCE	
+AllSettings.lastIgnoredVersion	XenoLauncher	lastIgnoredVersion	NULLABLE_INT	null	-2147483648..2147483647
+AllSettings.terracottaNoticeVer	XenoLauncher	terracottaNoticeVer	INT	-1	-2147483648..2147483647
+AllSettings.lastUpgradeCheck	XenoLauncher	lastUpgradeCheck	LONG	0	-9223372036854775808..9223372036854775807
+AllSettings.xenoUpdateAutoCheck	XenoLauncher	xenoUpdateAutoCheck	BOOLEAN	true	
+AllSettings.xenoUpdateIncludePrerelease	XenoLauncher	xenoUpdateIncludePrerelease	BOOLEAN	false	
+AllSettings.xenoUpdateMirror	XenoLauncher	xenoUpdateMirror	STRING		
+AllSettings.xenoUpdateIgnoredVersion	XenoLauncher	xenoUpdateIgnoredVersion	STRING		
+AllSettings.xenoUpdateLastCheck	XenoLauncher	xenoUpdateLastCheck	LONG	0	-9223372036854775808..9223372036854775807
+GameSettings.versionIsolation	XenoLauncher	versionIsolation	BOOLEAN	true	
+GameSettings.skipGameIntegrityCheck	XenoLauncher	skipGameIntegrityCheck	BOOLEAN	false	
+GameSettings.versionCustomInfo	XenoLauncher	versionCustomInfo	STRING	XenoLauncher[zl_version]	
+GameSettings.javaRuntime	XenoLauncher	javaRuntime	STRING		
+GameSettings.autoPickJavaRuntime	XenoLauncher	autoPickJavaRuntime	BOOLEAN	true	
+GameSettings.ramAllocation	XenoLauncher	ramAllocation	NULLABLE_INT	null	256..2147483647
+GameSettings.jvmArgs	XenoLauncher	jvmArgs	STRING		
+GameSettings.jvmGcProfile	XenoLauncher	jvmGcProfile	ENUM	AUTO	
+GameSettings.disableNativeLibPlugins	XenoLauncher	nativeLibPlugins	STRING_LIST	[]	
+GameSettings.showLogAutomatic	XenoLauncher	showLogAutomatic	BOOLEAN	false	
+GameSettings.logTextSize	XenoLauncher	logTextSize	INT	15	5..20
+GameSettings.logBufferFlushInterval	XenoLauncher	logBufferFlushInterval	INT	200	100..1000
+RendererSettings.renderer	XenoLauncher	renderer	STRING		
+RendererSettings.sfpewPluginLayer	XenoLauncher	sfpewPluginLayer	BOOLEAN	false	
+RendererSettings.sfpewRelaxedContext	XenoLauncher	sfpewRelaxedContext	BOOLEAN	false	
+RendererSettings.vulkanDriver	XenoLauncher	vulkanDriver	STRING	default turnip	
+RendererSettings.graphicsApi	XenoLauncher	graphicsApi	ENUM	DEFAULT_OPENGL	
+RendererSettings.resolutionRatio	XenoLauncher	resolutionRatio	INT	100	25..300
+RendererSettings.resolutionRule	XenoLauncher	resolutionRule	ENUM	PERCENTAGE	
+RendererSettings.customResolutionWidth	XenoLauncher	customResolutionWidth	INT	0	-2147483648..2147483647
+RendererSettings.customResolutionHeight	XenoLauncher	customResolutionHeight	INT	0	-2147483648..2147483647
+RendererSettings.gameFullScreen	XenoLauncher	gameFullScreen	BOOLEAN	true	
+RendererSettings.sustainedPerformance	XenoLauncher	sustainedPerformance	BOOLEAN	false	
+RendererSettings.requestMaxRefreshRate	XenoLauncher	requestMaxRefreshRate	BOOLEAN	true	
+RendererSettings.zinkPreferSystemDriver	XenoLauncher	zinkPreferSystemDriver	BOOLEAN	false	
+RendererSettings.vsyncInZink	XenoLauncher	vsyncInZink	BOOLEAN	false	
+RendererSettings.dumpShaders	XenoLauncher	dumpShaders	BOOLEAN	false	
+LauncherSettings.launcherColorTheme	XenoLauncher	launcherColorTheme	ENUM	EMBERMIRE	
+LauncherSettings.launcherCustomColor	XenoLauncher	launcherCustomColor	INT	-16776961	-2147483648..2147483647
+LauncherSettings.launcherCustomPaletteStyle	XenoLauncher	launcherCustomPaletteStyle	ENUM	TonalSpot	
+LauncherSettings.launcherDarkMode	XenoLauncher	launcherDarkMode	ENUM	FollowSystem	
+LauncherSettings.launcherLanguage	XenoLauncher	launcherLanguage	ENUM	FOLLOW_SYSTEM	
+LauncherSettings.launcherFullScreen	XenoLauncher	launcherFullScreen	BOOLEAN	true	
+LauncherSettings.launcherFestivalEffects	XenoLauncher	launcherFestivalEffects	BOOLEAN	true	
+LauncherSettings.showHomeTitle	XenoLauncher	showHomeTitle	BOOLEAN	true	
+LauncherSettings.titlePosition	XenoLauncher	titlePosition	ENUM	START	
+LauncherSettings.launcherSwapAnimEnabled	XenoLauncher	launcherSwapAnimEnabled	BOOLEAN	true	
+LauncherSettings.launcherAnimateSpeedLevel	XenoLauncher	launcherAnimateSpeedLevel	INT	10	1..30
+LauncherSettings.launcherActionMenuSide	XenoLauncher	launcherActionMenuSide	ENUM	END	
+LauncherSettings.launcherTaskMenuExpanded	XenoLauncher	launcherTaskMenuExpanded	BOOLEAN	true	
+LauncherSettings.launcherBackgroundOpacity	XenoLauncher	launcherBackgroundOpacity	INT	80	20..100
+LauncherSettings.videoBackgroundVolume	XenoLauncher	videoBackgroundVolume	INT	0	0..100
+LauncherSettings.backgroundBlur	XenoLauncher	backgroundBlur	INT	0	0..40
+LauncherSettings.backgroundBlurType	XenoLauncher	backgroundBlurType	ENUM	Background	
+LauncherSettings.launcherLogRetentionDays	XenoLauncher	launcherLogRetentionDays	INT	7	1..14
+LauncherSettings.gameDownloadSource	XenoLauncher	gameDownloadSource	ENUM	AUTO	
+LauncherSettings.addonPlatformSource	XenoLauncher	assetPlatformSource	ENUM	AUTO	
+GameUiSettings.showFPS	XenoLauncher	showFPS	BOOLEAN	true	
+GameUiSettings.fpsDisplayMode	XenoLauncher	fpsDisplayMode	ENUM	NUMBER	
+GameUiSettings.showMemory	XenoLauncher	showMemory	BOOLEAN	false	
+GameUiSettings.showMenuBall	XenoLauncher	showMenuBall	BOOLEAN	true	
+GameUiSettings.menuBallPos	XenoLauncher	menuBallPos	OFFSET	Offset(0.0, 0.0)	
+GameUiSettings.menuBallOpacity	XenoLauncher	menuBallOpacity	INT	100	20..100
+GameUiSettings.hotbarRule	XenoLauncher	hotbarRule	ENUM	Auto	
+GameUiSettings.hotbarWidth	XenoLauncher	hotbarWidth	INT	500	0..1000
+GameUiSettings.hotbarHeight	XenoLauncher	hotbarHeight	INT	100	0..1000
+GameUiSettings.hotbarDoubleClick	XenoLauncher	hotbarDoubleClick	BOOLEAN	true	
+GameUiSettings.hotbarLongClick	XenoLauncher	hotbarLongClick	BOOLEAN	true	
+GameUiSettings.hotbarLongClickDelay	XenoLauncher	hotbarLongClickDelay	INT	300	100..1000
+GameUiSettings.controlsOpacity	XenoLauncher	controlsOpacity	INT	100	0..100
+GameUiSettings.editorEnableWidgetSnap	XenoLauncher	editorEnableWidgetSnap	BOOLEAN	true	
+GameUiSettings.editorSnapInAllLayers	XenoLauncher	editorSnapInAllLayers	BOOLEAN	false	
+GameUiSettings.editorWidgetSnapMode	XenoLauncher	editorWidgetSnapMode	ENUM	FullScreen	
+MiscSettings.currentAccount	XenoLauncher	currentAccount	STRING		
+MiscSettings.currentGamePathId	XenoLauncher	currentGamePathId	STRING	default	
+MiscSettings.finishedGame	XenoLauncher	finishedGame	INT	0	-2147483648..2147483647
+MiscSettings.showSponsorship	XenoLauncher	showSponsorship	BOOLEAN	true	
+MiscSettings.enableTerracotta	XenoLauncher	enableTerracotta	BOOLEAN	false	
+MiscSettings.enableTerracottaNodes	XenoLauncher	enableTerracottaNodes	BOOLEAN	false	
+MiscSettings.terracottaNodes	XenoLauncher	terracottaNodes	STRING		
+MiscSettings.searchModPlatform	XenoLauncher	searchModPlatform	ENUM	CURSEFORGE	
+MiscSettings.searchModpackPlatform	XenoLauncher	searchModpackPlatform	ENUM	CURSEFORGE	
+MiscSettings.searchResourcePackPlatform	XenoLauncher	searchResourcePackPlatform	ENUM	CURSEFORGE	
+MiscSettings.searchShadersPlatform	XenoLauncher	searchShadersPlatform	ENUM	CURSEFORGE	
+MiscSettings.modsSortBy	XenoLauncher	modsSortBy	ENUM	FileName	
+MiscSettings.modsSortAscending	XenoLauncher	modsSortAscending	BOOLEAN	true	
+MiscSettings.savesSortBy	XenoLauncher	savesSortBy	ENUM	Name	
+MiscSettings.savesSortAscending	XenoLauncher	savesSortAscending	BOOLEAN	true	
+MiscSettings.resourcePackSortBy	XenoLauncher	resourcePackSortBy	ENUM	Name	
+MiscSettings.resourcePackSortAscending	XenoLauncher	resourcePackSortAscending	BOOLEAN	true	
+MiscSettings.shadersSortBy	XenoLauncher	shadersSortBy	ENUM	FileName	
+MiscSettings.shadersSortAscending	XenoLauncher	shadersSortAscending	BOOLEAN	true	
+MiscSettings.screenshotsSortBy	XenoLauncher	screenshotsSortBy	ENUM	Name	
+MiscSettings.screenshotsSortAscending	XenoLauncher	screenshotsSortAscending	BOOLEAN	false	
+ControlSettings.physicalMouseMode	XenoLauncher	physicalMouseMode	BOOLEAN	true	
+ControlSettings.physicalKeyImeCode	XenoLauncher	physicalKeyImeCode	NULLABLE_INT	null	-2147483648..2147483647
+ControlSettings.hideMouse	XenoLauncher	hideMouse	BOOLEAN	false	
+ControlSettings.mouseSize	XenoLauncher	mouseSize	INT	24	5..50
+ControlSettings.arrowMouseHotspot	XenoLauncher	arrowMouseHotspot	PARCELABLE	CursorHotspot(xPercent=0, yPercent=0)	
+ControlSettings.linkMouseHotspot	XenoLauncher	linkMouseHotspot	PARCELABLE	CursorHotspot(xPercent=23, yPercent=0)	
+ControlSettings.iBeamMouseHotspot	XenoLauncher	iBeamMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.crossHairMouseHotspot	XenoLauncher	crossHairMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.resizeNSMouseHotspot	XenoLauncher	resizeNSMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.resizeEWMouseHotspot	XenoLauncher	resizeEWMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.resizeAllMouseHotspot	XenoLauncher	resizeAllMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.notAllowedMouseHotspot	XenoLauncher	notAllowedMouseHotspot	PARCELABLE	CursorHotspot(xPercent=50, yPercent=50)	
+ControlSettings.cursorSensitivity	XenoLauncher	cursorSensitivity	INT	100	25..300
+ControlSettings.mouseCaptureSensitivity	XenoLauncher	mouseCaptureSensitivity	INT	100	25..300
+ControlSettings.mouseControlMode	XenoLauncher	mouseControlMode	ENUM	SLIDE	
+ControlSettings.mouseTouchBlockMode	XenoLauncher	mouseTouchBlockMode	ENUM	NONE	
+ControlSettings.mouseLongPressDelay	XenoLauncher	mouseLongPressDelay	INT	300	100..1000
+ControlSettings.enableMouseClick	XenoLauncher	enableMouseClick	BOOLEAN	true	
+ControlSettings.gamepadControl	XenoLauncher	gamepadControl	BOOLEAN	true	
+ControlSettings.sdlAutoShowIme	XenoLauncher	sdlAutoShowIme	BOOLEAN	true	
+ControlSettings.imeMagnifierAutoShow	XenoLauncher	imeMagnifierAutoShow	BOOLEAN	true	
+ControlSettings.gamepadInputMode	XenoLauncher	gamepadInputMode	ENUM	Mapped	
+ControlSettings.gamepadDeadZoneScale	XenoLauncher	gamepadDeadZoneScale	INT	100	50..200
+ControlSettings.gamepadMappingConfig	XenoLauncher	gamepadMappingConfig	STRING	default	
+ControlSettings.joystickControlMode	XenoLauncher	joystickControlMode	ENUM	LeftMovement	
+ControlSettings.gamepadCursorSensitivity	XenoLauncher	gamepadCursorSensitivity	INT	100	25..300
+ControlSettings.gamepadCameraSensitivity	XenoLauncher	gamepadCameraSensitivity	INT	100	25..300
+ControlSettings.gestureControl	XenoLauncher	gestureControl	BOOLEAN	false	
+ControlSettings.gestureTapMouseAction	XenoLauncher	gestureTapMouseAction	ENUM	MOUSE_RIGHT	
+ControlSettings.gestureLongPressMouseAction	XenoLauncher	gestureLongPressMouseAction	ENUM	MOUSE_LEFT	
+ControlSettings.gestureLongPressDelay	XenoLauncher	gestureLongPressDelay	INT	300	100..1000
+ControlSettings.gyroscopeControl	XenoLauncher	gyroscopeControl	BOOLEAN	false	
+ControlSettings.gyroscopeSensitivity	XenoLauncher	gyroscopeSensitivity	INT	100	25..300
+ControlSettings.gyroscopeSampleRate	XenoLauncher	gyroscopeSampleRate	INT	16	5..50
+ControlSettings.gyroscopeSmoothing	XenoLauncher	gyroscopeSmoothing	BOOLEAN	true	
+ControlSettings.gyroscopeSmoothingWindow	XenoLauncher	gyroscopeSmoothingWindow	INT	4	2..10
+ControlSettings.gyroscopeInvertX	XenoLauncher	gyroscopeInvertX	BOOLEAN	false	
+ControlSettings.gyroscopeInvertY	XenoLauncher	gyroscopeInvertY	BOOLEAN	false	
+ControlSettings.controlLayout	XenoLauncher	controlLayout	STRING		
+FmConfig.showHidden	zalith_file_manager	show_hidden	BOOLEAN	true	
+FmConfig.sortField	zalith_file_manager	sort_field	STRING	NAME	
+FmConfig.sortAscending	zalith_file_manager	sort_ascending	BOOLEAN	true	
+FmConfig.folderFirst	zalith_file_manager	folder_first	BOOLEAN	true	
+FmConfig.trashSortField	zalith_file_manager	trash_sort_field	STRING	DELETED	
+FmConfig.trashSortAscending	zalith_file_manager	trash_sort_ascending	BOOLEAN	false	
+FmConfig.trashFolderFirst	zalith_file_manager	trash_folder_first	BOOLEAN	true	
+FmConfig.editorWordwrap	zalith_file_manager	editor_wordwrap	BOOLEAN	true	
+FmConfig.editorCompletionEnabled	zalith_file_manager	editor_completion	BOOLEAN	true	
+FmConfig.editorLineNumber	zalith_file_manager	editor_line_number	BOOLEAN	true	
+FmConfig.editorHighlightLine	zalith_file_manager	editor_highlight_line	BOOLEAN	true	
+FmConfig.editorNonPrintable	zalith_file_manager	editor_non_printable	BOOLEAN	false	
+FmConfig.editorFontSize	zalith_file_manager	editor_font_size	FLOAT	0.0	
+FmConfig.editorSearchMatchCase	zalith_file_manager	editor_search_match_case	BOOLEAN	false	
+FmConfig.editorSearchWholeWord	zalith_file_manager	editor_search_whole_word	BOOLEAN	false	
+FmConfig.editorSearchRegex	zalith_file_manager	editor_search_regex	BOOLEAN	false	
+NoteWeaverConfig.volume	note_weaver	volume	FLOAT	1.0	0.0..1.0
+NoteWeaverConfig.playbackMode	note_weaver	playback_mode	STRING	SEQUENTIAL	
+NoteWeaverConfig.filterEnabled	note_weaver	filter_enabled	BOOLEAN	@library	
+NoteWeaverConfig.lowpassHz	note_weaver	lowpass_hz	FLOAT	@library	
+NoteWeaverConfig.highpassHz	note_weaver	highpass_hz	FLOAT	@library	
+NoteWeaverConfig.echoEnabled	note_weaver	echo_enabled	BOOLEAN	@library	
+NoteWeaverConfig.echoDelayMs	note_weaver	echo_delay_ms	FLOAT	@library	
+NoteWeaverConfig.echoFeedback	note_weaver	echo_feedback	FLOAT	@library	
+NoteWeaverConfig.echoWet	note_weaver	echo_wet	FLOAT	@library	
+NoteWeaverConfig.reverbEnabled	note_weaver	reverb_enabled	BOOLEAN	@library	
+NoteWeaverConfig.reverbRoomSize	note_weaver	reverb_room	FLOAT	@library	
+NoteWeaverConfig.reverbDamping	note_weaver	reverb_damping	FLOAT	@library	
+NoteWeaverConfig.reverbWet	note_weaver	reverb_wet	FLOAT	@library	
+MusicPlayerController.source	shared_prefs:dango_music	source	STRING	netease	
+MusicPlayerController.quality	shared_prefs:dango_music	quality	STRING	HIGH	
+MusicPlayerController.playMode	shared_prefs:dango_music	play_mode	STRING	SEQUENCE	
+MusicPlayerController.islandEnabled	shared_prefs:dango_music	island_enabled	BOOLEAN	true	
+MusicPlayerController.islandLyricsEnabled	shared_prefs:dango_music	island_lyrics	BOOLEAN	true	
+MusicPlayerController.islandScale	shared_prefs:dango_music	island_scale	FLOAT	1.0	0.2..1.0
+MusicPlayerController.overlayScale	shared_prefs:dango_music	overlay_scale	FLOAT	1.0	0.6..1.0
+MusicPlayerController.islandDragEnabled	shared_prefs:dango_music	island_drag	BOOLEAN	true	
+MusicPlayerController.islandOffsetX	shared_prefs:dango_music	island_offset_x	FLOAT	0.0	-400.0..400.0
+MusicPlayerController.islandOffsetY	shared_prefs:dango_music	island_offset_y	FLOAT	0.0	-10.0..340.0
+SponsorPrefs.lastReportMonth	XenoLauncher	lastSponsorReportMonth	STRING		
+GuideProgress.versionMain	XenoLauncher_guide	version_Main	INT	0	
+GuideProgress.versionEditor	XenoLauncher_guide	version_Editor	INT	0	
+GuideProgress.versionJoystickEvents	XenoLauncher_guide	version_JoystickEvents	INT	0	
+GuideProgress.startedMainLegacy	XenoLauncher_guide	started_Main	BOOLEAN	false	
+GuideProgress.startedEditorLegacy	XenoLauncher_guide	started_Editor	BOOLEAN	false	
+HomeGridStore.layout	home_grid	homeCardLayout	STRING		
+ServerCardManager.records	home_server_cards	serverCards	STRING		
+VersionCardManager.records	home_version_cards	versionCards	STRING		
+VulkanCheckerViewModel.record	XenoLauncher	vulkanCheckRecord	STRING	null	
+SplashActivity.acceptedAgreementVersion	XenoLauncher	acceptedAgreementVersion	STRING	null	
+GameService.gameVersionLabel	shared_prefs:game_live_update	game_version_label	STRING	null	

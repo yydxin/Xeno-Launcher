@@ -26,6 +26,7 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.elements.LoadingSt
 import com.movtery.zalithlauncher.utils.file.FolderFileCounter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,7 +139,8 @@ class ContentManager<T : ManagedContent>(
      */
     fun refresh(checkCount: Boolean = true) {
         refreshJob?.cancel()
-        refreshJob = scope.launch {
+        // 延迟启动：先登记 Job 再执行，避免在 Default 调度器上任务先完成导致 loading 状态无法复位
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             val currentJob = coroutineContext[Job]
             _loadingState.value = LoadingState.Loading
             _selected.value = emptySet()
@@ -156,6 +158,8 @@ class ContentManager<T : ManagedContent>(
                 }
             }
         }
+        refreshJob = job
+        job.start()
     }
 
     /**

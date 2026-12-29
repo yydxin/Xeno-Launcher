@@ -26,10 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.movtery.layer_controller.data.ButtonStyle
 import com.movtery.layer_controller.data.HideLayerWhen
-import com.movtery.layer_controller.data.JoystickStyle
-import com.movtery.layer_controller.data.cloneNew
 import com.movtery.layer_controller.event.ClickEvent
 import com.movtery.layer_controller.layout.ControlLayout
 import com.movtery.layer_controller.layout.createNewLayer
@@ -48,7 +45,6 @@ import com.movtery.layer_controller.observable.cloneNormal
 import com.movtery.layer_controller.observable.cloneText
 import com.movtery.layer_controller.utils.saveToFile
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.game.control.CabinetStyleItem
 import com.movtery.zalithlauncher.game.control.StyleCabinetState
 import com.movtery.zalithlauncher.ui.components.MenuState
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.EditorOperation
@@ -56,7 +52,6 @@ import com.movtery.zalithlauncher.ui.screens.main.control_editor.EditorWarningOp
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.EditorWidgetOperation
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.PreviewScenario
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.edit_widget.SelectedWidgetData
-import com.movtery.zalithlauncher.ui.screens.main.control_editor.style_cabinet.OpenCabinetSource
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,7 +94,7 @@ class EditorViewModel : ViewModel() {
      * 编辑器各种操作项（主操作状态机）
      */
     var editorOperation by mutableStateOf<EditorOperation>(EditorOperation.None)
-        private set
+        internal set
 
     /**
      * 编辑器对于控件的操作项（控件操作状态机，可叠加于主操作之上）
@@ -504,212 +499,6 @@ class EditorViewModel : ViewModel() {
     }
 
     /**
-     * 将控件外观样式收藏到样式收藏柜
-     * 已收藏同 uuid 样式时转入冲突处理
-     */
-    fun favoriteStyle(style: ObservableButtonStyle, onResult: (Boolean) -> Unit) {
-        if (styleCabinet.exists(isJoystick = false, uuid = style.uuid)) {
-            editorOperation = EditorOperation.FavoriteButtonStyleConflict(style)
-        } else {
-            performFavorite(style.pack(), independent = false, onResult)
-        }
-    }
-
-    /**
-     * 将摇杆样式收藏到样式收藏柜
-     * 已收藏同 uuid 样式时转入冲突处理
-     */
-    fun favoriteJoystickStyle(style: ObservableJoystickStyle, onResult: (Boolean) -> Unit) {
-        if (styleCabinet.exists(isJoystick = true, uuid = style.uuid)) {
-            editorOperation = EditorOperation.FavoriteJoystickStyleConflict(style)
-        } else {
-            performFavorite(style.pack(), independent = false, onResult)
-        }
-    }
-
-    /**
-     * 处理收藏冲突
-     * @param independent 为 true 时生成新 uuid 作为独立收藏，否则覆盖现有
-     */
-    fun resolveFavoriteConflict(
-        independent: Boolean,
-        onResult: (Boolean) -> Unit
-    ) {
-        when (val operation = editorOperation) {
-            is EditorOperation.FavoriteButtonStyleConflict -> {
-                performFavorite(operation.style.pack(), independent, onResult)
-                editorOperation = EditorOperation.OpenStyleList
-            }
-            is EditorOperation.FavoriteJoystickStyleConflict -> {
-                performFavorite(operation.style.pack(), independent, onResult)
-                editorOperation = EditorOperation.OpenJoystickStyleList
-            }
-            else -> {}
-        }
-    }
-
-    /**
-     * 取消收藏冲突处理，直接回到来源的样式列表
-     */
-    fun cancelFavoriteConflict() {
-        when (editorOperation) {
-            is EditorOperation.FavoriteButtonStyleConflict -> editorOperation = EditorOperation.OpenStyleList
-            is EditorOperation.FavoriteJoystickStyleConflict -> editorOperation = EditorOperation.OpenJoystickStyleList
-            else -> {}
-        }
-    }
-
-    /**
-     * 打开样式收藏柜
-     * @param source 来源
-     */
-    fun openStyleCabinet(source: OpenCabinetSource) {
-        editorOperation = EditorOperation.OpenStyleCabinet(source)
-    }
-
-    /**
-     * 关闭样式收藏柜，返回打开它的样式列表
-     */
-    fun closeStyleCabinet() {
-        val source = (editorOperation as? EditorOperation.OpenStyleCabinet)?.source
-        val back = when (source) {
-            OpenCabinetSource.ControlStyle -> EditorOperation.OpenStyleList
-            OpenCabinetSource.JoystickStyle -> EditorOperation.OpenJoystickStyleList
-            else -> EditorOperation.None
-        }
-        editorOperation = back
-    }
-
-    /**
-     * 编辑收藏柜中的一个样式项
-     */
-    fun editCabinetItem(item: CabinetStyleItem) {
-        val source = (editorOperation as? EditorOperation.OpenStyleCabinet)?.source ?: OpenCabinetSource.Menu
-        editorOperation = when (item) {
-            is CabinetStyleItem.Button -> EditorOperation.EditCabinetButtonStyle(item, source)
-            is CabinetStyleItem.Joystick -> EditorOperation.EditCabinetJoystickStyle(item, source)
-        }
-    }
-
-    /**
-     * 删除一个收藏项
-     */
-    fun deleteCabinetItem(item: CabinetStyleItem) {
-        styleCabinet.delete(item)
-    }
-
-    /**
-     * 将柜内样式加入当前控制布局
-     * 布局内已存在同 uuid 样式时转入冲突处理对话框
-     * @param onAdded 成功加入后的回调
-     */
-    fun addCabinetStyleToLayout(item: CabinetStyleItem, onAdded: () -> Unit) {
-        val source = (editorOperation as? EditorOperation.OpenStyleCabinet)?.source ?: OpenCabinetSource.Menu
-        when (item) {
-            is CabinetStyleItem.Button -> {
-                if (observableLayout.styles.value.any { it.uuid == item.style.uuid }) {
-                    editorOperation = EditorOperation.AddToLayoutButtonStyleConflict(item, source)
-                } else {
-                    observableLayout.addStyle(item.style.pack())
-                    onAdded()
-                }
-            }
-            is CabinetStyleItem.Joystick -> {
-                if (observableLayout.joystickStyles.value.any { it.uuid == item.style.uuid }) {
-                    editorOperation = EditorOperation.AddToLayoutJoystickStyleConflict(item, source)
-                } else {
-                    observableLayout.addJoystickStyle(item.style.pack())
-                    onAdded()
-                }
-            }
-        }
-    }
-
-    /**
-     * 处理加入布局冲突
-     * @param overwrite 为 true 时以柜内样式覆盖布局内同 uuid 样式，
-     *                  为 false 时创建新的样式
-     */
-    fun resolveAddToLayoutConflict(overwrite: Boolean) {
-        when (val operation = editorOperation) {
-            is EditorOperation.AddToLayoutButtonStyleConflict -> {
-                if (overwrite) {
-                    observableLayout.replaceStyle(operation.item.style.pack())
-                } else {
-                    observableLayout.addStyle(operation.item.style.pack().cloneNew())
-                }
-                editorOperation = EditorOperation.OpenStyleCabinet(operation.source)
-            }
-            is EditorOperation.AddToLayoutJoystickStyleConflict -> {
-                if (overwrite) {
-                    observableLayout.replaceJoystickStyle(operation.item.style.pack())
-                } else {
-                    observableLayout.addJoystickStyle(operation.item.style.pack().cloneNew())
-                }
-                editorOperation = EditorOperation.OpenStyleCabinet(operation.source)
-            }
-            else -> {}
-        }
-    }
-
-    /**
-     * 取消加入布局冲突处理，直接回到样式收藏柜
-     */
-    fun cancelAddToLayoutConflict() {
-        val source = when (val operation = editorOperation) {
-            is EditorOperation.AddToLayoutButtonStyleConflict -> operation.source
-            is EditorOperation.AddToLayoutJoystickStyleConflict -> operation.source
-            else -> return
-        }
-        editorOperation = EditorOperation.OpenStyleCabinet(source)
-    }
-
-    /**
-     * 关闭柜内样式编辑器，返回样式收藏柜
-     */
-    fun closeCabinetEdit(item: CabinetStyleItem, source: OpenCabinetSource) {
-        styleCabinet.save(item) // 立即保存编辑结果
-        editorOperation = EditorOperation.OpenStyleCabinet(source)
-    }
-
-    /**
-     * 关闭控件外观样式编辑器，并按来源分派后续状态
-     */
-    fun closeButtonStyleEdit() {
-        when (val operation = editorOperation) {
-            is EditorOperation.EditCabinetButtonStyle -> {
-                closeCabinetEdit(operation.item, operation.source)
-            }
-            is EditorOperation.EditButtonStyle -> {
-                editorOperation = EditorOperation.None
-            }
-            else -> {}
-        }
-    }
-
-    /**
-     * 关闭摇杆样式编辑器，并按来源分派后续状态
-     */
-    fun closeJoystickStyleEdit() {
-        when (val operation = editorOperation) {
-            is EditorOperation.EditCabinetJoystickStyle -> {
-                closeCabinetEdit(operation.item, operation.source)
-            }
-            is EditorOperation.EditJoystickStyle -> {
-                editorOperation = EditorOperation.None
-            }
-            else -> {}
-        }
-    }
-
-    /**
-     * 保存柜内样式当前的编辑结果
-     */
-    fun saveCabinetItem(item: CabinetStyleItem) {
-        styleCabinet.save(item)
-    }
-
-    /**
      * 将控件复制到控件层
      */
     fun cloneWidgetToLayers(widget: ObservableWidget, layers: List<ObservableControlLayer>) {
@@ -831,19 +620,5 @@ class EditorViewModel : ViewModel() {
                 onExit()
             }
             .showThemed()
-    }
-
-    /**
-     * 执行一次样式收藏写入
-     * @param independent 为 true 时生成新 uuid 作为独立收藏，否则同 uuid 覆盖
-     */
-    private fun performFavorite(style: ButtonStyle, independent: Boolean, onResult: (Boolean) -> Unit) {
-        val data = if (independent) style.cloneNew() else style
-        styleCabinet.favorite(data, onResult)
-    }
-
-    private fun performFavorite(style: JoystickStyle, independent: Boolean, onResult: (Boolean) -> Unit) {
-        val data = if (independent) style.cloneNew() else style
-        styleCabinet.favorite(data, onResult)
     }
 }

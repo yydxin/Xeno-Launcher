@@ -43,7 +43,6 @@ import com.movtery.zalithlauncher.context.readAssetFile
 import com.movtery.zalithlauncher.legal.AvailableAgreement
 import com.movtery.zalithlauncher.path.GLOBAL_JSON
 import com.movtery.zalithlauncher.setting.GameSettings
-import com.movtery.zalithlauncher.setting.launcherMMKV
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.splash.SplashOperation
@@ -66,6 +65,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 private const val TAG = "SplashActivity"
 
@@ -78,7 +78,6 @@ const val IMPORT_TYPE_CONTROLS = "controls"
 const val IMPORT_TYPE_UNKNOWN = "unknown"
 
 private const val AGREEMENT_DATA_PATH = "legal/data.json"
-private const val ACCEPTED_AGREEMENT_VERSION_KEY = "acceptedAgreementVersion"
 
 @SuppressLint("CustomSplashScreen")
 @AndroidEntryPoint
@@ -111,12 +110,12 @@ class SplashActivity : BaseAppCompatActivity() {
 
     private fun requiresAgreementConsent(): Boolean {
         val version = availableAgreement.value?.version ?: return false
-        return launcherMMKV().getString(ACCEPTED_AGREEMENT_VERSION_KEY, null) != version
+        return RuntimeStateSettingSpecs.acceptedAgreementVersion.read() != version
     }
 
     private fun acceptCurrentAgreement() {
         availableAgreement.value?.version?.let {
-            launcherMMKV().putString(ACCEPTED_AGREEMENT_VERSION_KEY, it).apply()
+            RuntimeStateSettingSpecs.acceptedAgreementVersion.write(it)
         }
     }
 
@@ -173,7 +172,7 @@ class SplashActivity : BaseAppCompatActivity() {
             }
 
             // 检查协议同意情况
-            val acceptedAgreementVersion = launcherMMKV().getString(ACCEPTED_AGREEMENT_VERSION_KEY, null)
+            val acceptedAgreementVersion = RuntimeStateSettingSpecs.acceptedAgreementVersion.read()
             if (requiresAgreementConsent()) {
                 switchScreen(SplashOperation.Welcome)
                 // 曾同意过旧版的协议，发布对话框提醒

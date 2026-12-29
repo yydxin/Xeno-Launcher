@@ -73,8 +73,17 @@ fun Sink.writeMCString(value: String) {
     writeFully(bytes)
 }
 
-suspend fun ByteReadChannel.readMCString(): String {
+/** 单个 MC 字符串（如服务器状态 JSON）允许的最大字节数，防止恶意长度触发超大分配 */
+const val MAX_MC_STRING_BYTES = 4 * 1024 * 1024
+
+/** 校验长度字段在合法范围内；非法长度在分配数组前抛出 */
+fun requireMcStringLength(length: Int, maxBytes: Int = MAX_MC_STRING_BYTES) {
+    require(length in 0..maxBytes) { "MC string length out of bounds: $length (max $maxBytes)" }
+}
+
+suspend fun ByteReadChannel.readMCString(maxBytes: Int = MAX_MC_STRING_BYTES): String {
     val length = readVarInt()
+    requireMcStringLength(length, maxBytes)
     val bytes = ByteArray(length)
     readFully(bytes)
     return String(bytes, Charsets.UTF_8)

@@ -18,47 +18,47 @@
 
 package com.movtery.zalithlauncher.ui.guide
 
-import com.movtery.zalithlauncher.BuildKeys
-import com.tencent.mmkv.MMKV
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
+import com.movtery.zalithlauncher.setting.catalog.SettingsCatalog
 
 /**
- * 引导进度存储
+ * 引导进度存储。
+ *
+ * 键名、默认值与所属页面统一登记在 [RuntimeStateSettingSpecs]；
+ * 存储仍为独立 MMKV `${BuildKeys.LAUNCHER_IDENTIFIER}_guide`（多进程模式）。
  */
 object GuideProgress {
-    private val mmkv = MMKV.mmkvWithID(
-        "${BuildKeys.LAUNCHER_IDENTIFIER}_guide",
-        MMKV.MULTI_PROCESS_MODE
-    )
+    private fun versionSpecOf(group: GuideKeys.Keys) = when (group) {
+        GuideKeys.Main -> RuntimeStateSettingSpecs.guideVersionMain
+        GuideKeys.Editor -> RuntimeStateSettingSpecs.guideVersionEditor
+        GuideKeys.JoystickEvents -> RuntimeStateSettingSpecs.guideVersionJoystickEvents
+    }
 
-    private fun legacyKeyOf(group: GuideKeys.Keys) = when (group) {
-        GuideKeys.Main -> "started_Main"
-        GuideKeys.Editor -> "started_Editor"
+    private fun legacySpecOf(group: GuideKeys.Keys) = when (group) {
+        GuideKeys.Main -> RuntimeStateSettingSpecs.guideStartedMainLegacy
+        GuideKeys.Editor -> RuntimeStateSettingSpecs.guideStartedEditorLegacy
         else -> null
     }
 
     /**
      * @return 该组引导已播放版本的持久化键
      */
-    fun keyOf(group: GuideKeys.Keys) = when (group) {
-        GuideKeys.Main -> "version_Main"
-        GuideKeys.Editor -> "version_Editor"
-        GuideKeys.JoystickEvents -> "version_JoystickEvents"
+    fun keyOf(group: GuideKeys.Keys): String {
+        val spec = versionSpecOf(group)
+        SettingsCatalog.require(spec.storage, spec.key)
+        return spec.key
     }
 
     /**
      * @return 该组引导已播放的版本，0 表示从未播放
      */
     fun playedVersion(group: GuideKeys.Keys): Int {
-        val version = mmkv.getInt(keyOf(group), 0)
+        val version = versionSpecOf(group).read()
         if (version != 0) return version
 
         // 兼容旧版布尔存储
-        val legacyKey = legacyKeyOf(group)
-        return if (legacyKey != null && mmkv.getBoolean(legacyKey, false)) {
-            1 // 旧版已播放时，视为版本号 1
-        } else {
-            0
-        }
+        val legacy = legacySpecOf(group) ?: return 0
+        return if (legacy.read()) 1 else 0
     }
 
     /**
@@ -72,6 +72,6 @@ object GuideProgress {
      * 标记该组引导已经播放到指定版本
      */
     fun markPlayed(group: GuideKeys.Keys, version: Int) {
-        mmkv.putInt(keyOf(group), version).apply()
+        versionSpecOf(group).write(version)
     }
 }

@@ -18,113 +18,35 @@
 
 package com.movtery.zalithlauncher.setting
 
-import com.movtery.zalithlauncher.game.download.addon.platform.Platform
-import com.movtery.zalithlauncher.game.path.GamePathManager
-import com.movtery.zalithlauncher.ui.screens.content.elements.SortByEnum
+import com.movtery.zalithlauncher.setting.catalog.ContentSettingSpecs
 
+/**
+ * MiscSettings 的对外引用入口。
+ *
+ * 所有 key、默认值、类型、取值范围与所属页面统一定义在
+ * [com.movtery.zalithlauncher.setting.catalog.ContentSettingSpecs]，本对象只负责绑定与暴露，
+ * 保持原有属性名和单元类型不变，调用方无需改动。
+ */
 object MiscSettings : SettingsRegistry() {
-    /**
-     * 当前选择的账号
-     */
-    val currentAccount = stringSetting("currentAccount", "")
-
-    /**
-     * 当前选择的游戏目录id
-     */
-    val currentGamePathId = stringSetting("currentGamePathId", GamePathManager.DEFAULT_ID)
-
-    /**
-     * 玩家结束运行游戏的次数
-     */
-    val finishedGame = intSetting("finishedGame", 0)
-
-    /**
-     * 是否在打开启动器时，根据特定的运行游戏次数，显示赞助支持弹窗
-     */
-    val showSponsorship = boolSetting("showSponsorship", true)
-
-    /**
-     * 是否启用陶瓦联机
-     */
-    val enableTerracotta = boolSetting("enableTerracotta", false)
-
-    /**
-     * 是否使用自定义 EasyTier 服务器节点
-     */
-    val enableTerracottaNodes = boolSetting("enableTerracottaNodes", false)
-
-    /**
-     * 陶瓦联机：自定义 EasyTier 服务器节点
-     */
-    val terracottaNodes = stringSetting("terracottaNodes", "")
-
-    /**
-     * 搜索模组的初始搜索平台
-     */
-    val searchModPlatform = enumSetting("searchModPlatform", Platform.CURSEFORGE)
-
-    /**
-     * 搜索整合包的初始搜索平台
-     */
-    val searchModpackPlatform = enumSetting("searchModpackPlatform", Platform.CURSEFORGE)
-
-    /**
-     * 搜索资源包的初始搜索平台
-     */
-    val searchResourcePackPlatform = enumSetting("searchResourcePackPlatform", Platform.CURSEFORGE)
-
-    /**
-     * 搜索光影的初始搜索平台
-     */
-    val searchShadersPlatform = enumSetting("searchShadersPlatform", Platform.CURSEFORGE)
-
-    /**
-     * 模组管理屏幕的排序方式
-     */
-    val modsSortBy = enumSetting("modsSortBy", SortByEnum.FileName)
-
-    /**
-     * 模组管理屏幕是否升序排列
-     */
-    val modsSortAscending = boolSetting("modsSortAscending", true)
-
-    /**
-     * 存档管理屏幕的排序方式
-     */
-    val savesSortBy = enumSetting("savesSortBy", SortByEnum.Name)
-
-    /**
-     * 存档管理屏幕是否升序排列
-     */
-    val savesSortAscending = boolSetting("savesSortAscending", true)
-
-    /**
-     * 资源包管理屏幕的排序方式
-     */
-    val resourcePackSortBy = enumSetting("resourcePackSortBy", SortByEnum.Name)
-
-    /**
-     * 资源包管理屏幕是否升序排列
-     */
-    val resourcePackSortAscending = boolSetting("resourcePackSortAscending", true)
-
-    /**
-     * 光影包管理屏幕的排序方式
-     */
-    val shadersSortBy = enumSetting("shadersSortBy", SortByEnum.FileName)
-
-    /**
-     * 光影包管理屏幕是否升序排列
-     */
-    val shadersSortAscending = boolSetting("shadersSortAscending", true)
-
-    /**
-     * 截图管理屏幕的排序方式
-     */
-    val screenshotsSortBy = enumSetting("screenshotsSortBy", SortByEnum.Name)
-
-    /**
-     * 截图管理屏幕是否升序排列
-     */
-    val screenshotsSortAscending = boolSetting("screenshotsSortAscending", false)
+    val currentAccount = register(ContentSettingSpecs.currentAccount)
+    val currentGamePathId = register(ContentSettingSpecs.currentGamePathId)
+    val finishedGame = register(ContentSettingSpecs.finishedGame)
+    val showSponsorship = register(ContentSettingSpecs.showSponsorship)
+    val enableTerracotta = register(ContentSettingSpecs.enableTerracotta)
+    val enableTerracottaNodes = register(ContentSettingSpecs.enableTerracottaNodes)
+    val terracottaNodes = register(ContentSettingSpecs.terracottaNodes)
+    val searchModPlatform = register(ContentSettingSpecs.searchModPlatform)
+    val searchModpackPlatform = register(ContentSettingSpecs.searchModpackPlatform)
+    val searchResourcePackPlatform = register(ContentSettingSpecs.searchResourcePackPlatform)
+    val searchShadersPlatform = register(ContentSettingSpecs.searchShadersPlatform)
+    val modsSortBy = register(ContentSettingSpecs.modsSortBy)
+    val modsSortAscending = register(ContentSettingSpecs.modsSortAscending)
+    val savesSortBy = register(ContentSettingSpecs.savesSortBy)
+    val savesSortAscending = register(ContentSettingSpecs.savesSortAscending)
+    val resourcePackSortBy = register(ContentSettingSpecs.resourcePackSortBy)
+    val resourcePackSortAscending = register(ContentSettingSpecs.resourcePackSortAscending)
+    val shadersSortBy = register(ContentSettingSpecs.shadersSortBy)
+    val shadersSortAscending = register(ContentSettingSpecs.shadersSortAscending)
+    val screenshotsSortBy = register(ContentSettingSpecs.screenshotsSortBy)
+    val screenshotsSortAscending = register(ContentSettingSpecs.screenshotsSortAscending)
 }

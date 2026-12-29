@@ -18,27 +18,30 @@
 
 package com.movtery.zalithlauncher.upgrade
 
-import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.setting.AllSettings
 
+/**
+ * 启动器更新检查偏好入口。
+ *
+ * 键名与默认值统一登记在 [com.movtery.zalithlauncher.setting.catalog.AllSettingSpecs]，
+ * 这里仅转调既有设置单元，避免与 AllSettings 重复声明同一键。
+ */
 object UpgradePrefs {
-    private val mmkv get() = launcherMMKV()
-
     /**
      * 上次检查更新的时间戳
      */
     var lastUpgradeCheck: Long
-        get() = mmkv.getLong("lastUpgradeCheck", 0L)
+        get() = AllSettings.lastUpgradeCheck.getValue()
         set(value) {
-            mmkv.putLong("lastUpgradeCheck", value).apply()
+            AllSettings.lastUpgradeCheck.save(value)
         }
 
     /**
-     * 用户选择忽略的更新版本号
+     * 用户选择忽略的更新版本号（未设置时为 null，对应存储中不存在该键）
      */
     var lastIgnoredVersion: Int?
-        get() = if (mmkv.containsKey("lastIgnoredVersion")) mmkv.getInt("lastIgnoredVersion", 0) else null
+        get() = AllSettings.lastIgnoredVersion.getValue()
         set(value) {
-            if (value == null) mmkv.remove("lastIgnoredVersion")
-            else mmkv.putInt("lastIgnoredVersion", value).apply()
+            AllSettings.lastIgnoredVersion.save(value)
         }
 }

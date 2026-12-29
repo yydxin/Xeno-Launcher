@@ -23,13 +23,15 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.database.AppDatabase
+import com.movtery.zalithlauncher.database.DataResult
+import com.movtery.zalithlauncher.database.repository.AccountRepository
+import com.movtery.zalithlauncher.database.repository.RoomAccountRepository
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
-import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServerDao
 import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.utils.error.AppError
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,17 +67,21 @@ object AccountsManager {
     //本次启动器会话内已通过服务端校验的账号
     private val sessionValidatedAccounts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    private lateinit var database: AppDatabase
-    private lateinit var accountDao: AccountDao
-    private lateinit var authServerDao: AuthServerDao
+    private lateinit var accountRepository: AccountRepository
 
     /**
      * 初始化整个账号系统
      */
     fun initialize(context: Context) {
-        database = AppDatabase.getInstance(context)
-        accountDao = database.accountDao()
-        authServerDao = database.authServerDao()
+        val database = AppDatabase.getInstance(context)
+        accountRepository = RoomAccountRepository(
+            accountDao = database.accountDao(),
+            authServerDao = database.authServerDao()
+        )
+    }
+
+    private fun logError(message: String, error: AppError) {
+        Logger.error(TAG, "$message: ${error.message}", error.cause)
     }
 
     /**
@@ -95,7 +101,13 @@ object AccountsManager {
     }
 
     private suspend fun suspendReloadAccounts() {
-        val loadedAccounts = accountDao.getAllAccounts()
+        val loadedAccounts = when (val result = accountRepository.getAllAccounts()) {
+            is DataResult.Success -> result.value
+            is DataResult.Failure -> {
+                logError("Failed to load accounts", result.error)
+                return
+            }
+        }
         _accounts.clear()
         _accounts.addAll(loadedAccounts)
 
@@ -119,14 +131,19 @@ object AccountsManager {
      */
     fun reloadAuthServers() {
         scope.launch {
-            val loadedServers = authServerDao.getAllServers()
-            _authServers.clear()
-            _authServers.addAll(loadedServers)
+            when (val result = accountRepository.getAllAuthServers()) {
+                is DataResult.Success -> {
+                    val loadedServers = result.value
+                    _authServers.clear()
+                    _authServers.addAll(loadedServers)
 
-            _authServers.sortWith { o1, o2 -> o1.serverName.compareTo(o2.serverName) }
-            _authServersFlow.value = _authServers.toList()
+                    _authServers.sortWith { o1, o2 -> o1.serverName.compareTo(o2.serverName) }
+                    _authServersFlow.value = _authServers.toList()
 
-            Logger.info(TAG, "Loaded ${_authServers.size} auth servers")
+                    Logger.info(TAG, "Loaded ${_authServers.size} auth servers")
+                }
+                is DataResult.Failure -> logError("Failed to load auth servers", result.error)
+            }
         }
     }
 
@@ -248,14 +265,13 @@ object AccountsManager {
      * 保存账号到数据库
      */
     suspend fun suspendSaveAccount(account: Account) {
-        runCatching {
-            accountDao.saveAccount(account)
-            Logger.info(TAG, "Saved account: ${account.username}")
-            //同时设置当前账号
-            setCurrentAccountInternal(account)
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            Logger.error(TAG, "Failed to save account: ${account.username}", e)
+        when (val result = accountRepository.saveAccount(account)) {
+            is DataResult.Success -> {
+                Logger.info(TAG, "Saved account: ${account.username}")
+                //同时设置当前账号
+                setCurrentAccountInternal(account)
+            }
+            is DataResult.Failure -> logError("Failed to save account: ${account.username}", result.error)
         }
         suspendReloadAccounts()
     }
@@ -265,10 +281,14 @@ object AccountsManager {
      */
     fun deleteAccount(account: Account) {
         scope.launch {
-            accountDao.deleteAccount(account)
-            val skinFile = account.getSkinFile()
-            FileUtils.deleteQuietly(skinFile)
-            suspendReloadAccounts()
+            when (val result = accountRepository.deleteAccount(account)) {
+                is DataResult.Success -> {
+                    val skinFile = account.getSkinFile()
+                    FileUtils.deleteQuietly(skinFile)
+                    suspendReloadAccounts()
+                }
+                is DataResult.Failure -> logError("Failed to delete account: ${account.username}", result.error)
+            }
         }
     }
 
@@ -276,12 +296,10 @@ object AccountsManager {
      * 保存认证服务器到数据库
      */
     suspend fun saveAuthServer(server: AuthServer) {
-        runCatching {
-            authServerDao.saveServer(server)
-            Logger.info(TAG, "Saved auth server: ${server.serverName} -> ${server.baseUrl}")
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            Logger.error(TAG, "Failed to save auth server: ${server.serverName}", e)
+        when (val result = accountRepository.saveAuthServer(server)) {
+            is DataResult.Success ->
+                Logger.info(TAG, "Saved auth server: ${server.serverName} -> ${server.baseUrl}")
+            is DataResult.Failure -> logError("Failed to save auth server: ${server.serverName}", result.error)
         }
         reloadAuthServers()
     }
@@ -291,8 +309,10 @@ object AccountsManager {
      */
     fun deleteAuthServer(server: AuthServer) {
         scope.launch {
-            authServerDao.deleteServer(server)
-            reloadAuthServers()
+            when (val result = accountRepository.deleteAuthServer(server)) {
+                is DataResult.Success -> reloadAuthServers()
+                is DataResult.Failure -> logError("Failed to delete auth server: ${server.serverName}", result.error)
+            }
         }
     }
 

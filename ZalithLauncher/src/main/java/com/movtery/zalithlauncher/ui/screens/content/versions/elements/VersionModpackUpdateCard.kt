@@ -25,11 +25,8 @@ import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.glass.GlassTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,9 +34,6 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.download.modpack.update.ModpackUpdateService
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 private fun formatBytes(bytes: Long): String {
     if (bytes <= 0) return "0 B"
@@ -67,108 +61,14 @@ fun VersionModpackUpdateCard(
     version: Version,
 ) {
     val scope = rememberCoroutineScope()
-    var status by remember(version) { mutableStateOf<ModpackUpdateService.InstanceStatus?>(null) }
-    var loadingStatus by remember(version) { mutableStateOf(true) }
-
-    var checking by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf<ModpackUpdateService.UpdateInfo?>(null) }
-    var planning by remember { mutableStateOf(false) }
-    var plan by remember { mutableStateOf<ModpackUpdateService.ChangePlan?>(null) }
-    var applying by remember { mutableStateOf(false) }
-    var progressText by remember { mutableStateOf("") }
-    var applyJob by remember { mutableStateOf<Job?>(null) }
-    var result by remember { mutableStateOf<ModpackUpdateService.UpdateResult?>(null) }
-    var rollbackResult by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var showApplyConfirm by remember { mutableStateOf(false) }
-    var showRollbackConfirm by remember { mutableStateOf(false) }
+    val state = remember(version) { VersionModpackUpdateState(version, scope) }
 
     LaunchedEffect(version) {
-        loadingStatus = true
-        status = runCatching { ModpackUpdateService.inspect(version) }.getOrNull()
-        loadingStatus = false
+        state.refreshStatus()
     }
 
-    val current = status ?: return
+    val current = state.status ?: return
     if (!current.isModpack) return
-
-    fun check() {
-        if (checking) return
-        checking = true
-        error = null
-        result = null
-        info = null
-        plan = null
-        scope.launch {
-            try {
-                info = ModpackUpdateService.check(version)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                error = e.message ?: e::class.java.simpleName
-            } finally {
-                checking = false
-            }
-        }
-    }
-
-    fun makePlan() {
-        if (planning) return
-        planning = true
-        error = null
-        scope.launch {
-            try {
-                plan = ModpackUpdateService.plan(version)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                error = e.message ?: e::class.java.simpleName
-            } finally {
-                planning = false
-            }
-        }
-    }
-
-    fun apply() {
-        if (applying) return
-        applying = true
-        error = null
-        result = null
-        progressText = ""
-        applyJob = scope.launch {
-            try {
-                result = ModpackUpdateService.apply(version) { message -> progressText = message }
-                status = runCatching { ModpackUpdateService.inspect(version) }.getOrNull()
-                info = null
-                plan = null
-            } catch (e: CancellationException) {
-                progressText = "已取消"
-            } catch (e: Throwable) {
-                error = e.message ?: e::class.java.simpleName
-            } finally {
-                applying = false
-                applyJob = null
-            }
-        }
-    }
-
-    fun rollback() {
-        error = null
-        scope.launch {
-            try {
-                val r = ModpackUpdateService.rollback(version)
-                rollbackResult = if (r.ok) {
-                    "回滚完成：${r.message}"
-                } else {
-                    "回滚失败：${r.message}"
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                error = e.message ?: e::class.java.simpleName
-            }
-        }
-    }
 
     VersionChunkBackground(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,7 +101,7 @@ fun VersionModpackUpdateCard(
                 )
             }
 
-            if (loadingStatus) {
+            if (state.loadingStatus) {
                 CircularProgressIndicator(modifier = Modifier.padding(4.dp))
             }
 
@@ -217,7 +117,7 @@ fun VersionModpackUpdateCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { showRollbackConfirm = true }) {
+                    OutlinedButton(onClick = state::requestRollbackConfirm) {
                         Text(text = stringResource(R.string.xzlc_modpack_rollback))
                     }
                 }
@@ -234,16 +134,16 @@ fun VersionModpackUpdateCard(
 
             if (current.hasOnlineSource) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { check() }, enabled = !checking && !applying) {
+                    Button(onClick = state::check, enabled = !state.checking && !state.applying) {
                         Text(
-                            text = if (checking) stringResource(R.string.xzlc_modpack_checking)
+                            text = if (state.checking) stringResource(R.string.xzlc_modpack_checking)
                             else stringResource(R.string.xzlc_modpack_check)
                         )
                     }
                     if (current.latestBackupDir.isNotBlank()) {
                         OutlinedButton(
-                            onClick = { showRollbackConfirm = true },
-                            enabled = !applying
+                            onClick = state::requestRollbackConfirm,
+                            enabled = !state.applying
                         ) {
                             Text(text = stringResource(R.string.xzlc_modpack_rollback))
                         }
@@ -251,7 +151,7 @@ fun VersionModpackUpdateCard(
                 }
             }
 
-            info?.let { update ->
+            state.info?.let { update ->
                 if (update.hasUpdate) {
                     Text(
                         text = stringResource(
@@ -275,11 +175,11 @@ fun VersionModpackUpdateCard(
                         )
                     }
                     Button(
-                        onClick = { makePlan() },
-                        enabled = !planning && !applying
+                        onClick = state::makePlan,
+                        enabled = !state.planning && !state.applying
                     ) {
                         Text(
-                            text = if (planning) stringResource(R.string.xzlc_modpack_planning)
+                            text = if (state.planning) stringResource(R.string.xzlc_modpack_planning)
                             else stringResource(R.string.xzlc_modpack_plan)
                         )
                     }
@@ -292,26 +192,26 @@ fun VersionModpackUpdateCard(
                 }
             }
 
-            if (applying) {
+            if (state.applying) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(
-                    text = progressText.ifBlank { stringResource(R.string.xzlc_modpack_applying) },
+                    text = state.progressText.ifBlank { stringResource(R.string.xzlc_modpack_applying) },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = { applyJob?.cancel() }) {
+                TextButton(onClick = state::cancelApply) {
                     Text(text = stringResource(R.string.xzlc_modpack_cancel))
                 }
             }
 
-            error?.let {
+            state.error?.let {
                 Text(
                     text = stringResource(R.string.xzlc_modpack_error, it),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
             }
-            result?.let {
+            state.result?.let {
                 Text(
                     text = stringResource(R.string.xzlc_modpack_result, it.message),
                     style = MaterialTheme.typography.bodySmall,
@@ -325,7 +225,7 @@ fun VersionModpackUpdateCard(
                     )
                 }
             }
-            rollbackResult?.let {
+            state.rollbackResult?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
@@ -342,10 +242,9 @@ fun VersionModpackUpdateCard(
         }
     }
 
-    if (plan != null) {
-        val changePlan = plan!!
+    state.plan?.let { changePlan ->
         AlertDialog(
-            onDismissRequest = { plan = null },
+            onDismissRequest = state::dismissPlan,
             title = { Text(text = stringResource(R.string.xzlc_modpack_plan_title)) },
             text = {
                 Text(
@@ -361,57 +260,48 @@ fun VersionModpackUpdateCard(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    plan = null
-                    showApplyConfirm = true
-                }) {
+                Button(onClick = state::requestApplyConfirm) {
                     Text(text = stringResource(R.string.xzlc_modpack_apply))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { plan = null }) {
+                TextButton(onClick = state::dismissPlan) {
                     Text(text = stringResource(R.string.xzlc_modpack_cancel))
                 }
             }
         )
     }
 
-    if (showApplyConfirm) {
+    if (state.showApplyConfirm) {
         AlertDialog(
-            onDismissRequest = { showApplyConfirm = false },
+            onDismissRequest = state::dismissApplyConfirm,
             title = { Text(text = stringResource(R.string.xzlc_modpack_apply_confirm_title)) },
             text = { Text(text = stringResource(R.string.xzlc_modpack_apply_confirm_text)) },
             confirmButton = {
-                Button(onClick = {
-                    showApplyConfirm = false
-                    apply()
-                }) {
+                Button(onClick = state::confirmApply) {
                     Text(text = stringResource(R.string.xzlc_modpack_apply))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showApplyConfirm = false }) {
+                TextButton(onClick = state::dismissApplyConfirm) {
                     Text(text = stringResource(R.string.xzlc_modpack_cancel))
                 }
             }
         )
     }
 
-    if (showRollbackConfirm) {
+    if (state.showRollbackConfirm) {
         AlertDialog(
-            onDismissRequest = { showRollbackConfirm = false },
+            onDismissRequest = state::dismissRollbackConfirm,
             title = { Text(text = stringResource(R.string.xzlc_modpack_rollback)) },
             text = { Text(text = stringResource(R.string.xzlc_modpack_rollback_confirm)) },
             confirmButton = {
-                Button(onClick = {
-                    showRollbackConfirm = false
-                    rollback()
-                }) {
+                Button(onClick = state::confirmRollback) {
                     Text(text = stringResource(R.string.xzlc_modpack_rollback))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRollbackConfirm = false }) {
+                TextButton(onClick = state::dismissRollbackConfirm) {
                     Text(text = stringResource(R.string.xzlc_modpack_cancel))
                 }
             }

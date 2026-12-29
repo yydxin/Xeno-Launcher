@@ -30,11 +30,7 @@ import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -70,38 +66,7 @@ fun FmCompressDialog(
     onConfirm: (name: String, options: CompressOptions) -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    var name by remember { mutableStateOf(defaultName) }
-    var format by remember { mutableStateOf(CompressFormat.ZIP) }
-    var advanced by remember { mutableStateOf(false) }
-    var level by remember { mutableIntStateOf(5) }
-    var method by remember { mutableStateOf(CompressFormat.ZIP.defaultMethod) }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var passwordMismatch by remember { mutableStateOf(false) }
-
-    val methods = when (format) {
-        CompressFormat.ZIP -> CompressMethod.zipMethods
-        CompressFormat.SEVEN_Z -> CompressMethod.sevenZMethods
-        CompressFormat.TAR -> CompressMethod.tarMethods
-    }
-
-    fun applyFormat(newFormat: CompressFormat) {
-        val baseName = baseNameWithoutSuffix(name)
-        format = newFormat
-        name = baseName + newFormat.suffix
-        method = newFormat.defaultMethod
-        if (newFormat == CompressFormat.TAR) {
-            password = ""
-            confirmPassword = ""
-            passwordMismatch = false
-        }
-    }
-
-    fun confirmEnabled(): Boolean {
-        if (name.isBlank()) return false
-        if (advanced && format != CompressFormat.TAR && password.isNotEmpty() && password != confirmPassword) return false
-        return true
-    }
+    val state = remember { FmCompressDialogState(defaultName) }
 
     FmDialogSurface(onDismissRequest = onDismiss) {
         Text(
@@ -118,8 +83,8 @@ fun FmCompressDialog(
                 .fillMaxWidth(),
         ) {
             OwnOutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
+                value = state.name,
+                onValueChange = state::onNameChange,
                 singleLine = true,
                 label = { Text(stringResource(R.string.fm_new_name)) },
                 modifier = Modifier.fillMaxWidth(),
@@ -129,76 +94,53 @@ fun FmCompressDialog(
             Spacer(Modifier.size(8.dp))
 
             FormatDropdown(
-                format = format,
-                onFormatChange = { applyFormat(it) }
+                format = state.format,
+                onFormatChange = state::onFormatChange
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = advanced, onCheckedChange = { advanced = it })
+                Checkbox(checked = state.advanced, onCheckedChange = state::onAdvancedChange)
                 Text(stringResource(R.string.fm_compress_advanced))
             }
 
-            if (advanced && format == CompressFormat.TAR) {
+            if (state.advanced && state.format == CompressFormat.TAR) {
                 // TAR仅提供格式选择
                 ExposedDropdown(
-                    selectedText = method.displayName,
+                    selectedText = state.method.displayName,
                     label = stringResource(R.string.fm_compress_method),
-                    options = methods,
+                    options = state.methods,
                     optionLabel = { it.displayName },
-                    onSelect = { method = it }
+                    onSelect = state::onMethodChange
                 )
-            } else if (advanced) {
+            } else if (state.advanced) {
                 AdvancedCompressSection(
-                    format = format,
-                    level = level,
-                    onLevelChange = { level = it },
-                    method = method,
-                    onMethodChange = { method = it },
-                    password = password,
-                    confirmPassword = confirmPassword,
-                    passwordMismatch = passwordMismatch,
-                    onPasswordChange = {
-                        password = it
-                        passwordMismatch = password != confirmPassword
-                    },
-                    onConfirmPasswordChange = {
-                        confirmPassword = it
-                        passwordMismatch = password != confirmPassword
-                    }
+                    format = state.format,
+                    level = state.level,
+                    onLevelChange = state::onLevelChange,
+                    method = state.method,
+                    onMethodChange = state::onMethodChange,
+                    password = state.password,
+                    confirmPassword = state.confirmPassword,
+                    passwordMismatch = state.passwordMismatch,
+                    onPasswordChange = state::onPasswordChange,
+                    onConfirmPasswordChange = state::onConfirmPasswordChange
                 )
             }
         }
 
         FmDialogButtons(
-            confirmEnabled = confirmEnabled(),
+            confirmEnabled = state.confirmEnabled(),
             onConfirm = {
                 keyboard?.hide()
-                onConfirm(
-                    name,
-                    CompressOptions(
-                        format = format,
-                        method = method,
-                        level = if (format == CompressFormat.TAR) null else level,
-                        password = if (advanced && format != CompressFormat.TAR && password.isNotEmpty()) password else null
-                    )
-                )
+                onConfirm(state.name, state.buildOptions())
             },
             onDismiss = onDismiss
         )
     }
 }
 
-private fun baseNameWithoutSuffix(name: String): String {
-    val lower = name.lowercase()
-    for (fmt in CompressFormat.entries) {
-        if (lower.endsWith(fmt.suffix)) {
-            return name.substring(0, name.length - fmt.suffix.length)
-        }
-    }
-    return name
-}
 
 /**
  * 压缩输出位置选择对话框

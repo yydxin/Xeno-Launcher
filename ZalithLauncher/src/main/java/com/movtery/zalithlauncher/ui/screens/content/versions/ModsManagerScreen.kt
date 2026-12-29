@@ -18,22 +18,13 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
-import android.content.Context
 import com.movtery.zalithlauncher.ui.glass.GlassToast as Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,27 +37,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import com.movtery.zalithlauncher.ui.glass.GlassRichTooltip as RichTooltip
-import com.movtery.zalithlauncher.ui.glass.GlassSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,68 +57,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.TaskSystem
-import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
-import com.movtery.zalithlauncher.game.download.addon.utils.getMcmodTitle
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
-import com.movtery.zalithlauncher.game.version.mod.AllModReader
-import com.movtery.zalithlauncher.game.version.mod.LocalMod
-import com.movtery.zalithlauncher.game.version.mod.RemoteMod
-import com.movtery.zalithlauncher.game.version.mod.isDisabled
-import com.movtery.zalithlauncher.game.version.mod.isEnabled
-import com.movtery.zalithlauncher.game.version.mod.update.ModManifest
-import com.movtery.zalithlauncher.game.version.mod.update.ModUpdater
-import com.movtery.zalithlauncher.game.version.mod.update.SelectableModManifest
-import com.movtery.zalithlauncher.game.version.mod.update.toSelectableList
 import com.movtery.zalithlauncher.setting.MiscSettings
-import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
 import com.movtery.zalithlauncher.ui.components.EdgeDirection
 import com.movtery.zalithlauncher.ui.components.IconTextButton
-import com.movtery.zalithlauncher.ui.components.LittleTextLabel
-import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
-import com.movtery.zalithlauncher.ui.components.ScalingLabel
 import com.movtery.zalithlauncher.ui.components.SimpleTextInputField
-import com.movtery.zalithlauncher.ui.components.TooltipIconButton
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.fadeEdge
-import com.movtery.zalithlauncher.ui.components.marquee
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
-import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonIcon
 import com.movtery.zalithlauncher.ui.screens.content.elements.ImportMultipleFileButton
-import com.movtery.zalithlauncher.ui.screens.content.elements.ModLoaderIcon
 import com.movtery.zalithlauncher.ui.screens.content.elements.SortByDropdownMenu
 import com.movtery.zalithlauncher.ui.screens.content.elements.SortByEnum
 import com.movtery.zalithlauncher.ui.screens.content.elements.rememberMultipleUriImportTaskBuilder
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ByteArrayIcon
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.DeleteAllOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.LoadingState
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModStateFilter
@@ -148,314 +99,16 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChu
 import com.movtery.zalithlauncher.ui.screens.content.versions.manager.ContentManager
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
-import com.movtery.zalithlauncher.utils.animation.getAnimateTween
-import com.movtery.zalithlauncher.utils.file.formatFileSize
-import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import com.movtery.zalithlauncher.viewmodel.sendToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.*
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.resume
-import kotlin.time.Duration.Companion.milliseconds
-
-private class ModsManageViewModel(
-    modsDir: File
-) : ViewModel() {
-    private val modReader = AllModReader(modsDir)
-
-    val contentManager = ContentManager<RemoteMod>(
-        scope = viewModelScope,
-        contentDir = modsDir,
-        readAll = { modReader.readAllForRemote() },
-        supportedSortBy = listOf(SortByEnum.FileName, SortByEnum.FileModifiedTime),
-        sortKeyProvider = { mod, sortBy ->
-            val file = mod.localMod.file
-            when (sortBy) {
-                // 文件名忽略大小写排序，原始文件名用于细分大小写不同的同名文件
-                SortByEnum.FileName -> listOf(file.name.lowercase(Locale.ROOT), file.name)
-                // 修改时间在升序时最新优先
-                SortByEnum.FileModifiedTime -> listOf(-file.lastModified())
-                else -> error("This sorting method is not supported: $sortBy")
-            }
-        },
-        sortByUnit = MiscSettings.modsSortBy,
-        ascendingUnit = MiscSettings.modsSortAscending
-    )
-
-    /** 模组状态过滤 */
-    var stateFilter by mutableStateOf(ModStateFilter.All)
-        private set
-
-    fun updateStateFilter(filter: ModStateFilter) {
-        stateFilter = filter
-        contentManager.setExtraFilter { mod ->
-            when (filter) {
-                ModStateFilter.All -> true
-                ModStateFilter.Enabled -> mod.localMod.file.isEnabled()
-                ModStateFilter.Disabled -> mod.localMod.file.isDisabled()
-            }
-        }
-    }
-
-    /** 已启用的模组数量，加载中或未统计时为 -1 */
-    val enabledCount: StateFlow<Int> = combine(
-        contentManager.allItems,
-        contentManager.loadingState,
-        contentManager.mutationTick
-    ) { mods, state, _ ->
-        if (state is LoadingState.Loading) -1
-        else mods.count { it.localMod.file.isEnabled() }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = -1
-    )
-
-    /** 已禁用的模组数量，加载中或未统计时为 -1 */
-    val disabledCount: StateFlow<Int> = combine(
-        contentManager.allItems,
-        contentManager.loadingState,
-        contentManager.mutationTick
-    ) { mods, state, _ ->
-        if (state is LoadingState.Loading) -1
-        else mods.count { it.localMod.file.isDisabled() }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = -1
-    )
-
-    /** 是否可以更新选中的模组：列表中存在能检查远端的模组 */
-    val canUpdate: StateFlow<Boolean> = contentManager.selected
-        .map { selected -> selected.any { it.localMod.checkRemote } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    /**
-     * 删除所有已选择模组的操作流程
-     */
-    var deleteAllOperation by mutableStateOf<DeleteAllOperation>(DeleteAllOperation.None)
-
-    /** 作为标记，记录哪些模组已被加载 */
-    private val modsToLoad = mutableListOf<RemoteMod>()
-    private val loadQueue = LinkedList<Pair<RemoteMod, Boolean>>()
-    private val semaphore = Semaphore(8) //一次最多允许同时加载8个模组
-    private var initialQueueSize = 0
-    private val queueMutex = Mutex()
-
-    /** 在ViewModel的生命周期协程内调用 */
-    fun doInScope(block: suspend () -> Unit) {
-        viewModelScope.launch {
-            block()
-        }
-    }
-
-    private fun startQueueProcessor() {
-        viewModelScope.launch {
-            while (true) {
-                try {
-                    ensureActive()
-                } catch (_: Exception) {
-                    break //取消
-                }
-
-                val task = queueMutex.withLock {
-                    loadQueue.poll()
-                } ?: run {
-                    delay(100.milliseconds)
-                    continue
-                }
-
-                val (mod, loadFromCache) = task
-                semaphore.acquire()
-
-                launch {
-                    try {
-                        mod.load(loadFromCache)
-                    } finally {
-                        semaphore.release()
-                    }
-                }
-            }
-        }
-    }
-
-    /** 加载模组远端信息 */
-    fun loadMod(mod: RemoteMod, loadFromCache: Boolean = true) {
-        //强制刷新：直接加入队列头部并清除旧任务
-        if (!loadFromCache) {
-            doInScope {
-                queueMutex.withLock {
-                    loadQueue.removeAll { it.first == mod }
-                    loadQueue.addFirst(mod to false) //加入队头优先执行
-                }
-            }
-            if (modsToLoad.contains(mod)) return //已在加载列表
-            modsToLoad.add(mod)
-            return
-        }
-
-        if (modsToLoad.contains(mod)) return
-
-        modsToLoad.add(mod)
-        doInScope {
-            queueMutex.withLock {
-                val canJoin = loadQueue.size <= (initialQueueSize / 2)
-                if (canJoin || loadQueue.none { it.first == mod }) {
-                    loadQueue.add(mod to true)
-                    modsToLoad.add(mod)
-                    //若当前是新一轮任务，更新初始队列总数
-                    if (initialQueueSize == 0 || canJoin) {
-                        initialQueueSize = loadQueue.size
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onCleared() {
-        viewModelScope.cancel()
-    }
-
-    init {
-        startQueueProcessor()
-    }
-}
-
-// ------------
-// 模组更新
-// ------------
-private class ModsUpdaterViewModel(
-    private val modsDir: File,
-    private val version: Version
-) : ViewModel() {
-    var modsUpdateOperation by mutableStateOf<ModsUpdateOperation>(ModsUpdateOperation.None)
-    var modsConfirmOperation by mutableStateOf<ModsConfirmOperation>(ModsConfirmOperation.None)
-        private set
-
-    //等待用户确认模组更新
-    private var waitingUserContinuation: (Continuation<List<SelectableModManifest>>)? = null
-    suspend fun waitingForUserConfirm(list: List<ModManifest>): List<SelectableModManifest> {
-        return suspendCancellableCoroutine { cont ->
-            waitingUserContinuation = cont
-            modsConfirmOperation = ModsConfirmOperation.WaitingConfirm(list.toSelectableList())
-        }
-    }
-
-    /**
-     * 用户确认更新模组
-     */
-    fun modsUserConfirm(manifests: List<SelectableModManifest>) {
-        waitingUserContinuation?.resume(manifests)
-        waitingUserContinuation = null
-        modsConfirmOperation = ModsConfirmOperation.None
-    }
-
-    /**
-     * 模组更新器
-     */
-    var modsUpdater by mutableStateOf<ModUpdater?>(null)
-
-    fun update(
-        mods: List<RemoteMod>,
-        refreshMods: () -> Unit,
-        showToast: (AndroidStringText, duration: Int) -> Unit,
-        onStart: () -> Unit = {},
-        onStop: () -> Unit = {}
-    ) {
-        val minecraftVer = version.getVersionInfo()!!.minecraftVersion
-        //模组更新按主加载器过滤
-        val modLoader = version.getVersionInfo()!!.primaryLoader?.loader ?: ModLoader.UNKNOWN
-
-        modsUpdater = ModUpdater(
-            mods = mods,
-            modsDir = modsDir,
-            minecraft = minecraftVer,
-            modLoader = modLoader,
-            scope = viewModelScope,
-            waitForUserConfirm = ::waitingForUserConfirm
-        ).also {
-            modsUpdateOperation = ModsUpdateOperation.Update
-            it.updateAll(
-                onUpdated = {
-                    modsUpdater = null
-                    refreshMods()
-                    modsUpdateOperation = ModsUpdateOperation.Success
-                    onStop()
-                },
-                onNoModUpdates = {
-                    showToast(androidText(R.string.mods_update_no_mods_update), Toast.LENGTH_SHORT)
-                    modsUpdater = null
-                    modsUpdateOperation = ModsUpdateOperation.None
-                    onStop()
-                },
-                onCancelled = {
-                    modsUpdater = null
-                    modsUpdateOperation = ModsUpdateOperation.None
-                    onStop()
-                },
-                onError = { th ->
-                    modsUpdater = null
-                    refreshMods()
-                    modsUpdateOperation = ModsUpdateOperation.Error(th)
-                    onStop()
-                }
-            )
-        }
-        onStart()
-    }
-
-    fun cancel() {
-        modsUpdater?.cancel()
-        modsUpdater = null
-        modsUpdateOperation = ModsUpdateOperation.None
-    }
-
-    override fun onCleared() {
-        cancel()
-    }
-}
-
-@Composable
-private fun rememberModsManageViewModel(
-    version: Version,
-    modsDir: File
-): ModsManageViewModel {
-    return viewModel(
-        key = version.toString() + "_" + VersionFolders.MOD.folderName
-    ) {
-        ModsManageViewModel(modsDir)
-    }
-}
-
-@Composable
-private fun rememberModsUpdaterViewModel(
-    version: Version,
-    modsDir: File
-): ModsUpdaterViewModel {
-    return viewModel(
-        key = version.toString() + "_ModsUpdater"
-    ) {
-        ModsUpdaterViewModel(modsDir = modsDir, version = version)
-    }
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -941,478 +594,6 @@ private fun ModsActionsHeader(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ModsList(
-    modifier: Modifier = Modifier,
-    hasModLoader: Boolean,
-    modsList: List<RemoteMod>?,
-    selectedMods: Set<RemoteMod>,
-    onToggleSelect: (RemoteMod) -> Unit,
-    onLoad: (RemoteMod) -> Unit,
-    onForceRefresh: (RemoteMod) -> Unit,
-    onEnable: (RemoteMod) -> Unit,
-    onDisable: (RemoteMod) -> Unit,
-    onSwapMoreInfo: (id: String, Platform) -> Unit,
-    onSwapModifyVersion: () -> Unit,
-    onDelete: (RemoteMod) -> Unit
-) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        val scrollState = rememberLazyListState()
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .nonInteractiveScrollbar(
-                    state = scrollState.scrollIndicatorState!!,
-                    orientation = Orientation.Vertical,
-                ),
-            contentPadding = PaddingValues(all = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            state = scrollState,
-        ) {
-            if (!hasModLoader) {
-                item(key = "warning_no_modloader") {
-                    WarningItem(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onSwapModifyVersion,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.mods_manage_no_loader),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                }
-            }
-
-            val list = modsList ?: emptyList()
-            items(
-                items = list,
-                key = { it.key }
-            ) { mod ->
-                ModItemLayout(
-                    modifier = Modifier.fillMaxWidth(),
-                    mod = mod,
-                    onLoad = {
-                        onLoad(mod)
-                    },
-                    onForceRefresh = {
-                        onForceRefresh(mod)
-                    },
-                    onClick = {
-                        onToggleSelect(mod)
-                    },
-                    onEnable = {
-                        onEnable(mod)
-                    },
-                    onDisable = {
-                        onDisable(mod)
-                    },
-                    onSwapMoreInfo = onSwapMoreInfo,
-                    onDelete = {
-                        onDelete(mod)
-                    },
-                    selected = selectedMods.contains(mod)
-                )
-            }
-        }
-
-        //一些重要的标签
-        if (modsList == null) {
-            //如果为null，则代表本身就没有模组可以展示
-            ScalingLabel(
-                text = stringResource(R.string.mods_manage_no_mods)
-            )
-        } else if (modsList.isEmpty()) {
-            //如果列表是空的，则是由搜索导致的
-            //展示“无匹配项”文本
-            ScalingLabel(
-                text = stringResource(R.string.generic_no_matching_items)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModItemLayout(
-    modifier: Modifier = Modifier,
-    mod: RemoteMod,
-    onLoad: () -> Unit = {},
-    onForceRefresh: () -> Unit = {},
-    onClick: () -> Unit = {},
-    onEnable: () -> Unit,
-    onDisable: () -> Unit,
-    onSwapMoreInfo: (id: String, Platform) -> Unit,
-    onDelete: () -> Unit,
-    selected: Boolean,
-    itemColor: Color = itemColor(),
-    itemContentColor: Color = onItemColor(),
-    borderColor: Color = MaterialTheme.colorScheme.primary,
-    shape: Shape = MaterialTheme.shapes.large,
-) {
-    val borderWidth by animateDpAsState(
-        if (selected) 2.dp
-        else (-1).dp
-    )
-
-    val scale = remember { Animatable(initialValue = 0.95f) }
-    LaunchedEffect(Unit) {
-        scale.animateTo(targetValue = 1f, animationSpec = getAnimateTween())
-    }
-    val context = LocalContext.current
-
-    val projectInfo = mod.projectInfo
-
-    LaunchedEffect(mod) {
-        //尝试加载该模组文件在平台上所属的项目
-        onLoad()
-    }
-
-    Surface(
-        modifier = modifier
-            .graphicsLayer(scaleY = scale.value, scaleX = scale.value)
-            .border(
-                width = borderWidth,
-                color = borderColor,
-                shape = shape
-            ),
-        onClick = onClick,
-        shape = shape,
-        color = itemColor,
-        contentColor = itemContentColor,
-    ) {
-        Row(
-            modifier = Modifier.padding(all = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            //模组的封面图标
-            ModIcon(
-                modifier = Modifier.clip(shape = RoundedCornerShape(10.dp)),
-                mod = mod,
-                iconSize = 48.dp
-            )
-
-            val isDisabled = mod.localMod.file.isDisabled()
-
-            val titleDecoration = if (isDisabled) {
-                TextDecoration.LineThrough
-            } else {
-                null
-            }
-            val titleStyle = if (isDisabled) {
-                FontStyle.Italic
-            } else {
-                null
-            }
-            val titleAlpha = if (isDisabled) 0.8f else 1f
-
-            //模组简要信息
-            Crossfade(
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .weight(1f),
-                //在本地是否为未知文件
-                targetState = mod.localMod.notMod && projectInfo == null,
-                label = "ModItemInfoCrossfade"
-            ) { isUnknown ->
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val localMod = mod.localMod
-                    when {
-                        isUnknown -> {
-                            //非模组，只展示文件名称
-                            MarqueeText(
-                                modifier = Modifier.alpha(titleAlpha),
-                                text = localMod.file.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                textDecoration = titleDecoration,
-                                fontStyle = titleStyle,
-                            )
-
-                            if (localMod.loader != ModLoader.UNKNOWN) {
-                                LittleTextLabel(
-                                    text = localMod.loader.displayName,
-                                    shape = MaterialTheme.shapes.small
-                                )
-                            }
-                        }
-                        else -> {
-                            Row(
-                                modifier = Modifier.height(IntrinsicSize.Max),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val displayTitle = if (projectInfo != null) {
-                                    val title = projectInfo.title
-                                    mod.mcMod?.getMcmodTitle(title, context) ?: title
-                                } else {
-                                    localMod.name
-                                }
-                                MarqueeText(
-                                    modifier = Modifier
-                                        .alpha(titleAlpha)
-                                        .weight(1f, fill = false)
-                                        .animateContentSize(),
-                                    text = displayTitle,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    textDecoration = titleDecoration,
-                                    fontStyle = titleStyle,
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .marquee()
-                                        .animateContentSize(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    val remoteLoaders = mod.remoteFile?.loaders
-                                    if (!remoteLoaders.isNullOrEmpty()) {
-                                        remoteLoaders.forEach { loader ->
-                                            LittleTextLabel(
-                                                text = loader.getDisplayName(),
-                                                shape = MaterialTheme.shapes.small
-                                            )
-                                        }
-                                    } else if (localMod.loader != ModLoader.UNKNOWN) {
-                                        LittleTextLabel(
-                                            text = localMod.loader.displayName,
-                                            shape = MaterialTheme.shapes.small
-                                        )
-                                    }
-                                }
-                            }
-
-                            MarqueeText(
-                                modifier = Modifier.alpha(0.7f),
-                                text = stringResource(R.string.generic_file_name, localMod.file.name),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.align(Alignment.CenterVertically),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (mod.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .alpha(0.7f),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                } else if (mod.isLoaded) {
-                    IconButton(
-                        modifier = Modifier.size(38.dp),
-                        onClick = onForceRefresh
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_refresh),
-                            contentDescription = stringResource(R.string.generic_refresh)
-                        )
-                    }
-                }
-
-                //启用/禁用
-                Checkbox(
-                    checked = mod.localMod.file.isEnabled(),
-                    onCheckedChange = { checked ->
-                        if (checked) onEnable()
-                        else onDisable()
-                    }
-                )
-
-                //详细信息展示
-                if (projectInfo == null) {
-                    if (!mod.localMod.notMod) {
-                        LocalModInfoTooltip(mod.localMod)
-                    }
-                } else {
-                    IconButton(
-                        modifier = Modifier.size(38.dp),
-                        onClick = {
-                            onSwapMoreInfo(projectInfo.id, projectInfo.platform)
-                        }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_info_outlined),
-                            contentDescription = stringResource(R.string.mods_manage_info)
-                        )
-                    }
-                }
-
-                IconButton(
-                    modifier = Modifier.size(38.dp),
-                    onClick = onDelete
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_delete_outlined),
-                        contentDescription = stringResource(R.string.generic_delete)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModIcon(
-    modifier: Modifier = Modifier,
-    mod: RemoteMod,
-    iconSize: Dp,
-) {
-    Box(modifier = modifier) {
-        val colorMatrix = remember(mod, mod.localMod.file) { ColorMatrix() }
-        colorMatrix.setToSaturation(
-            if (mod.localMod.file.isDisabled()) 0f
-            else 1f
-        )
-
-        val projectInfo = mod.projectInfo
-        if (projectInfo == null) {
-            if (mod.localMod.icon == null) {
-                ModLoaderIcon(
-                    modifier = Modifier.size(iconSize),
-                    modloader = mod.localMod.loader,
-                    defaultIcon = R.drawable.ic_unknown_pack,
-                    colorFilter = ColorFilter.colorMatrix(colorMatrix),
-
-                )
-            } else {
-                ByteArrayIcon(
-                    modifier = Modifier.size(iconSize),
-                    triggerRefresh = mod,
-                    icon = mod.localMod.icon,
-                    colorFilter = ColorFilter.colorMatrix(colorMatrix),
-                )
-            }
-        } else {
-            AddonIcon(
-                iconUrl = projectInfo.iconUrl,
-                size = iconSize,
-                colorFilter = ColorFilter.colorMatrix(colorMatrix)
-            )
-        }
-    }
-}
-
-/**
- * 在模组列表中穿插的警告文本项
- */
-@Composable
-private fun WarningItem(
-    modifier: Modifier = Modifier,
-    itemColor: Color = itemColor(),
-    itemContentColor: Color = onItemColor(),
-    shape: Shape = MaterialTheme.shapes.large,
-    onClick: () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val scale = remember { Animatable(initialValue = 0.95f) }
-    LaunchedEffect(Unit) {
-        scale.animateTo(targetValue = 1f, animationSpec = getAnimateTween())
-    }
-
-    Surface(
-        modifier = modifier.graphicsLayer(scaleY = scale.value, scaleX = scale.value),
-        onClick = onClick,
-        shape = shape,
-        color = itemColor,
-        contentColor = itemContentColor,
-    ) {
-        Row(
-            modifier = Modifier.padding(all = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(all = 8.dp),
-                    painter = painterResource(R.drawable.ic_warning_filled),
-                    contentDescription = stringResource(R.string.generic_warning),
-                    tint = MaterialTheme.colorScheme.tertiary
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                content = content
-            )
-
-            Icon(
-                modifier = Modifier.size(34.dp),
-                painter = painterResource(R.drawable.ic_arrow_right_rounded),
-                contentDescription = stringResource(R.string.versions_modify_select_mc)
-            )
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun LocalModInfoTooltip(
-    mod: LocalMod
-) {
-    TooltipIconButton(
-        modifier = Modifier.size(38.dp),
-        tooltip = {
-            RichTooltip(
-                modifier = Modifier.padding(all = 3.dp),
-                title = { Text(text = stringResource(R.string.mods_manage_info)) },
-                shadowElevation = 3.dp
-            ) {
-                Column {
-                    //文件大小
-                    Text(text = stringResource(R.string.generic_file_size, formatFileSize(mod.fileSize)))
-                    //模组版本
-                    mod.version?.let { version ->
-                        Text(text = stringResource(R.string.mods_manage_version, version))
-                    }
-                    //作者
-                    Row {
-                        Text(text = stringResource(R.string.mods_manage_authors))
-                        FlowRow(
-                            modifier = Modifier.weight(1f, fill = false),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            mod.authors.forEach { author ->
-                                Text(text = author)
-                            }
-                        }
-                    }
-                    //模组描述
-                    mod.description?.takeIf { it.isNotEmptyOrBlank() }?.let { description ->
-                        Row {
-                            Text(text = stringResource(R.string.mods_manage_description))
-                            Text(
-                                modifier = Modifier.weight(1f, fill = false),
-                                text = description
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_info_outlined),
-            contentDescription = stringResource(R.string.mods_manage_info)
-        )
     }
 }
 

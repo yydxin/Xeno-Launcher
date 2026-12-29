@@ -21,7 +21,7 @@ package com.movtery.zalithlauncher.ui.screens.content.home
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.movtery.cardgrid.state.GridCard
-import com.tencent.mmkv.MMKV
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
 /** 单张卡片的持久化数据 */
 data class HomeCardSnapshot(
@@ -53,15 +53,11 @@ data class HomeGridSnapshot(
  * 系统卡片不参与持久化。
  */
 object HomeGridStore {
-    private const val KEY_LAYOUT = "homeCardLayout"
-
-    private val mmkv: MMKV by lazy { MMKV.mmkvWithID("home_grid") }
-
     private val gson = Gson()
 
     /** 读取布局快照，无有效数据时返回 null */
     fun load(): HomeGridSnapshot? {
-        val json = mmkv.decodeString(KEY_LAYOUT, "") ?: ""
+        val json = RuntimeStateSettingSpecs.homeCardLayout.read()
         if (json.isBlank()) return null
         return runCatching {
             gson.fromJson(json, HomeGridSnapshot::class.java)
@@ -83,6 +79,6 @@ object HomeGridStore {
                 )
             }
         )
-        mmkv.encode(KEY_LAYOUT, gson.toJson(snapshot))
+        RuntimeStateSettingSpecs.homeCardLayout.write(gson.toJson(snapshot))
     }
 }

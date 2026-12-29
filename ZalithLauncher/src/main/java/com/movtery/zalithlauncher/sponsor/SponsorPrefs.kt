@@ -18,17 +18,20 @@
 
 package com.movtery.zalithlauncher.sponsor
 
-import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.setting.catalog.RuntimeStateSettingSpecs
 
+/**
+ * 赞助者结算报告偏好入口。
+ *
+ * 键名与默认值统一登记在 [RuntimeStateSettingSpecs]，存储仍为 launcherMMKV。
+ */
 object SponsorPrefs {
-    private val mmkv get() = launcherMMKV()
-
     /**
      * 上次已展示结算报告的上月赞助者月份标识
      */
     var lastReportMonth: String
-        get() = mmkv.getString("lastSponsorReportMonth", "") ?: ""
+        get() = RuntimeStateSettingSpecs.lastSponsorReportMonth.read()
         set(value) {
-            mmkv.putString("lastSponsorReportMonth", value)
+            RuntimeStateSettingSpecs.lastSponsorReportMonth.write(value)
         }
 }

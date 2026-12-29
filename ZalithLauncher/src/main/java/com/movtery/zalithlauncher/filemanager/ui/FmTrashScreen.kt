@@ -22,16 +22,12 @@ import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,12 +45,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.movtery.zalithlauncher.ui.glass.GlassCheckbox as Checkbox
-import com.movtery.zalithlauncher.ui.glass.GlassDropdownMenu as DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import com.movtery.zalithlauncher.ui.glass.GlassIconButton as IconButton
-import androidx.compose.material3.MaterialTheme
 import com.movtery.zalithlauncher.ui.glass.GlassNavigationRailItem as NavigationRailItem
 import androidx.compose.material3.Scaffold
 import com.movtery.zalithlauncher.ui.glass.GlassSnackbarHost as SnackbarHost
@@ -71,25 +63,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.filemanager.config.FmConfig
 import com.movtery.zalithlauncher.filemanager.logic.ops.ConflictResolution
 import com.movtery.zalithlauncher.filemanager.logic.trash.TrashItem
 import com.movtery.zalithlauncher.filemanager.ui.components.AppBarSubTexts
 import com.movtery.zalithlauncher.filemanager.ui.components.FmCardPosition
-import com.movtery.zalithlauncher.filemanager.ui.components.FmIcons
-import com.movtery.zalithlauncher.filemanager.ui.components.fmSwipeTrigger
-import com.movtery.zalithlauncher.filemanager.ui.components.rememberFmCardShape
-import com.movtery.zalithlauncher.filemanager.ui.components.rememberFmSwipeTriggerState
 import com.movtery.zalithlauncher.filemanager.ui.dialogs.FmConflictDialog
 import com.movtery.zalithlauncher.filemanager.ui.dialogs.FmTrashPropertyDialog
 import com.movtery.zalithlauncher.filemanager.ui.theme.FmAnimations
@@ -98,14 +82,12 @@ import com.movtery.zalithlauncher.filemanager.ui.theme.fmCardColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmOnBackgroundColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmOnCardColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmSecondaryTextColor
-import com.movtery.zalithlauncher.filemanager.ui.theme.fmSelectionColor
 import com.movtery.zalithlauncher.filemanager.ui.theme.fmTopbarColors
 import com.movtery.zalithlauncher.filemanager.viewmodel.DialogIntent
 import com.movtery.zalithlauncher.filemanager.viewmodel.FileManagerUiState
 import com.movtery.zalithlauncher.filemanager.viewmodel.FileManagerViewModel
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashItemView
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashListView
-import com.movtery.zalithlauncher.filemanager.viewmodel.TrashSortConfig
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashViewState
 import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
@@ -381,321 +363,6 @@ private fun TrashStatusBox(text: String) {
             color = fmSecondaryTextColor()
         )
     }
-}
-
-@Composable
-private fun FmTrashItem(
-    item: TrashItemView,
-    multiSelect: Boolean,
-    selected: Boolean,
-    position: FmCardPosition,
-    onClick: () -> Unit,
-    onSwipeTrigger: () -> Unit,
-    onDetail: () -> Unit,
-    onRestoreWithConfirm: () -> Unit,
-    onPurgeWithConfirm: () -> Unit,
-    onMultiRestoreWithConfirm: () -> Unit,
-    onMultiPurgeWithConfirm: () -> Unit
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    val shape = rememberFmCardShape(position)
-    val swipeState = rememberFmSwipeTriggerState()
-    val selectionColor = fmSelectionColor()
-    val unselectionColor = selectionColor.copy(alpha = 0f)
-    val bg by animateColorAsState(
-        if (selected) selectionColor else unselectionColor
-    )
-
-    Surface(
-        modifier = Modifier
-            .zIndex(if (swipeState.isDragging) 1f else 0f)
-            .fillMaxWidth()
-            .fmSwipeTrigger(
-                state = swipeState,
-                triggerable = true,
-                onTriggered = onSwipeTrigger
-            ),
-        shape = shape,
-        color = fmCardColor(),
-        shadowElevation = 6.dp * swipeState.dragFraction
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(bg)
-                .combinedClickable(
-                    onClick = {
-                        if (multiSelect) {
-                            onClick()
-                        } else {
-                            // 非多选模式点击弹条目菜单
-                            menuExpanded = true
-                        }
-                    },
-                    onLongClick = { menuExpanded = true }
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            FmIcons.IconFor(
-                name = item.name,
-                isDirectory = item.isFolder,
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!multiSelect) {
-                    TrashSingleMenu(
-                        expanded = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        onDetail = onDetail,
-                        onRestoreWithConfirm = onRestoreWithConfirm,
-                        onPurgeWithConfirm = onPurgeWithConfirm
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = if (item.corrupted) {
-                            "${item.name} (${stringResource(R.string.fm_trash_corrupted)})"
-                        } else {
-                            item.name
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.fm_trash_deleted_at, formatDate(item.deletedAt)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = fmSecondaryTextColor()
-                    )
-                }
-
-                if (multiSelect) {
-                    TrashMultiMenu(
-                        expanded = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        onRestoreWithConfirm = onMultiRestoreWithConfirm,
-                        onPurgeWithConfirm = onMultiPurgeWithConfirm
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrashSingleMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onDetail: () -> Unit,
-    onRestoreWithConfirm: () -> Unit,
-    onPurgeWithConfirm: () -> Unit
-) {
-    Box {
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismiss,
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 3.dp
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fm_property)) },
-                onClick = {
-                    onDismiss()
-                    onDetail()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fm_trash_restore)) },
-                onClick = {
-                    onDismiss()
-                    onRestoreWithConfirm()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fm_trash_purge)) },
-                onClick = {
-                    onDismiss()
-                    onPurgeWithConfirm()
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun TrashMultiMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onRestoreWithConfirm: () -> Unit,
-    onPurgeWithConfirm: () -> Unit
-) {
-    Box {
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismiss,
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 3.dp
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fm_trash_restore)) },
-                onClick = {
-                    onDismiss()
-                    onRestoreWithConfirm()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fm_trash_purge)) },
-                onClick = {
-                    onDismiss()
-                    onPurgeWithConfirm()
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun FmTrashMoreMenu(
-    sortConfig: TrashSortConfig,
-    onRefresh: () -> Unit,
-    onSortChange: (TrashSortConfig) -> Unit,
-    onExit: () -> Unit
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    var sortExpanded by remember { mutableStateOf(false) }
-
-    IconButton(onClick = { menuExpanded = true }) {
-        Icon(
-            painter = painterResource(R.drawable.ic_more_vert),
-            contentDescription = stringResource(R.string.generic_more)
-        )
-    }
-
-    DropdownMenu(
-        expanded = menuExpanded,
-        onDismissRequest = {
-            menuExpanded = false
-            sortExpanded = false
-        },
-        shape = MaterialTheme.shapes.large,
-        shadowElevation = 3.dp
-    ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.generic_refresh)) },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_refresh),
-                    contentDescription = null
-                )
-            },
-            onClick = {
-                menuExpanded = false
-                onRefresh()
-            }
-        )
-
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.sort_by)) },
-            trailingIcon = {
-                val rotation by animateFloatAsState(
-                    if (sortExpanded) 180f else 0f
-                )
-                Icon(
-                    modifier = Modifier.rotate(rotation),
-                    painter = painterResource(R.drawable.ic_arrow_drop_down_rounded),
-                    contentDescription = null
-                )
-            },
-            onClick = { sortExpanded = true }
-        )
-
-        DropdownMenu(
-            expanded = sortExpanded,
-            onDismissRequest = { sortExpanded = false },
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 3.dp
-        ) {
-            FmTrashSortMenuItem(
-                labelRes = R.string.fm_sort_name,
-                candidate = sortConfig.copy(field = FmConfig.TrashSortField.NAME),
-                current = sortConfig,
-                onSortChange = onSortChange
-            )
-            FmTrashSortMenuItem(
-                labelRes = R.string.fm_trash_sort_deleted,
-                candidate = sortConfig.copy(field = FmConfig.TrashSortField.DELETED),
-                current = sortConfig,
-                onSortChange = onSortChange
-            )
-            TrashSortToggle(
-                text = stringResource(R.string.fm_sort_ascending),
-                checked = sortConfig.ascending
-            ) {
-                onSortChange(sortConfig.copy(ascending = !sortConfig.ascending))
-            }
-            TrashSortToggle(
-                text = stringResource(R.string.fm_sort_folder_first),
-                checked = sortConfig.folderFirst
-            ) {
-                onSortChange(sortConfig.copy(folderFirst = !sortConfig.folderFirst))
-            }
-        }
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.fm_exit)) },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_exit_to_app),
-                    contentDescription = null
-                )
-            },
-            onClick = {
-                menuExpanded = false
-                onExit()
-            }
-        )
-    }
-}
-
-@Composable
-private fun FmTrashSortMenuItem(
-    labelRes: Int,
-    candidate: TrashSortConfig,
-    current: TrashSortConfig,
-    onSortChange: (TrashSortConfig) -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text(stringResource(labelRes)) },
-        trailingIcon = {
-            if (candidate.field == current.field) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null
-                )
-            }
-        },
-        onClick = { onSortChange(candidate) }
-    )
-}
-
-@Composable
-private fun TrashSortToggle(
-    text: String,
-    checked: Boolean,
-    onToggle: () -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text(text) },
-        trailingIcon = {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = { onToggle() }
-            )
-        },
-        onClick = onToggle
-    )
 }
 
 private data class TrashBarAction(

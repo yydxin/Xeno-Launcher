@@ -85,10 +85,7 @@ object XenoUpdateManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                state = XenoUpdateState.Error(
-                    e.message ?: "检查更新失败：${e.javaClass.simpleName}",
-                    manual
-                )
+                state = XenoUpdateState.Error(e.toXenoUpdateErrorMessage(), manual)
             }
         }
     }
@@ -132,7 +129,7 @@ object XenoUpdateManager {
                 throw e
             } catch (e: Throwable) {
                 file.delete()
-                state = XenoUpdateState.Error(e.message ?: "更新失败：${e.javaClass.simpleName}", true)
+                state = XenoUpdateState.Error(e.toXenoUpdateErrorMessage(), true)
             }
         }
     }

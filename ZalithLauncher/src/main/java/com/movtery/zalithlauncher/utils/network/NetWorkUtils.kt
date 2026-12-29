@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.path.TIME_OUT
 import com.movtery.zalithlauncher.path.createRequestBuilder
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.utils.copyText
+import com.movtery.zalithlauncher.utils.io.ContentLimitExceededException
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEmptyOrBlank
 import kotlinx.coroutines.CancellationException
@@ -57,6 +58,9 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "NetWorkUtils"
+
+/** 文本类网络响应（JSON/XML 等）允许的最大字节数 */
+private const val MAX_TEXT_RESPONSE_BYTES = 8L * 1024 * 1024
 
 /** 单个文件下载的最大允许时间 */
 private const val DOWNLOAD_PER_FILE_TIMEOUT = 3 * 60 * 1000L
@@ -193,7 +197,14 @@ suspend fun fetchStringFromUrl(url: String): String = withContext(Dispatchers.IO
                         throw IOException("HTTP ${response.code} - ${response.message}")
                     }
 
-                    response.body.use { it.string() }
+                    response.body.use { body ->
+                        //有界读取：响应未声明长度时也不能无限缓冲
+                        val source = body.source()
+                        if (source.request(MAX_TEXT_RESPONSE_BYTES + 1)) {
+                            throw ContentLimitExceededException(MAX_TEXT_RESPONSE_BYTES, "Text response from $url")
+                        }
+                        source.readString(body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
+                    }
                 }
             }
         }

@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.game.download.engine
 
 import com.movtery.zalithlauncher.path.URL_USER_AGENT
+import com.movtery.zalithlauncher.utils.io.ContentLimitExceededException
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -189,6 +190,9 @@ class ChecksumMismatchException(
 object Fetcher {
     const val DEFAULT_RETRY = 5
 
+    /** 单个文件允许落盘的最大字节数（4 GiB），防止恶意/异常响应无限写入 */
+    const val DEFAULT_MAX_DOWNLOAD_BYTES: Long = 4L * 1024 * 1024 * 1024
+
     private const val TIMEOUT_MILLIS = 10_000
     private const val MAX_REDIRECTS = 20
     private const val RETRY_BACKOFF_MILLIS = 200L
@@ -206,16 +210,19 @@ object Fetcher {
      *
      * @param onBytes 落盘字节的带符号增量回调（未压缩口径）：失败重试丢弃的字节以负增量回滚，
      * 全部增量的代数和等于最终落盘大小
+     * @param maxBytes 单个文件允许落盘的最大字节数（含已有续传分段）；超限立即失败且不重试
      */
     suspend fun downloadFile(
         urls: List<String>,
         targetFile: File,
         sha1: String? = null,
         retry: Int = DEFAULT_RETRY,
-        onBytes: (Long) -> Unit = {}
+        onBytes: (Long) -> Unit = {},
+        maxBytes: Long = DEFAULT_MAX_DOWNLOAD_BYTES
     ) {
         require(urls.isNotEmpty()) { "At least one URL is required" }
         require(retry > 0) { "Retry count must be greater than 0" }
+        require(maxBytes > 0) { "Maximum download size must be greater than 0" }
 
         val failures = mutableListOf<DownloadException>()
         //已知连不通的源排到最后，避免每个文件都先等一次连接超时
@@ -228,7 +235,7 @@ object Fetcher {
                 continue
             }
             try {
-                downloadCandidate(url, targetFile, sha1, retry, onBytes)
+                downloadCandidate(url, targetFile, sha1, retry, maxBytes, onBytes)
                 unreachableSources.remove(originOf(candidate))
                 return
             } catch (e: CancellationException) {
@@ -324,6 +331,7 @@ object Fetcher {
         targetFile: File,
         sha1: String?,
         retry: Int,
+        maxBytes: Long,
         onBytes: (Long) -> Unit
     ) {
         val state = CandidateState(onBytes)
@@ -339,13 +347,17 @@ object Fetcher {
 
                 try {
                     val result = runInterruptible(Dispatchers.IO) {
-                        attempt(url, targetFile, sha1, state)
+                        attempt(url, targetFile, sha1, maxBytes, state)
                     }
                     if (result == AttemptResult.DONE) return
                     //续传失效或 416：从头重来且不消耗重试次数
                     retryLimit++
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: ContentLimitExceededException) {
+                    //响应超过大小上限属于确定性失败，换源或重试都没有意义
+                    Logger.warning(TAG, "Download rejected: $url", e)
+                    throw DownloadException(url.toString(), e)
                 } catch (e: HttpResultException) {
                     Logger.warning(TAG, "Download failed: $url", e)
                     if (e.code in 400..499) throw DownloadException(url.toString(), e)
@@ -373,6 +385,7 @@ object Fetcher {
         url: URL,
         targetFile: File,
         sha1: String?,
+        maxBytes: Long,
         state: CandidateState
     ): AttemptResult {
         var redirects: MutableList<URL>? = null
@@ -432,6 +445,11 @@ object Fetcher {
         val contentLength = response.headerAsLong("content-length")
         val contentEncoding = ContentEncoding.fromHeaders(response)
 
+        //先按响应头拒绝明显的超大响应，避免建立落盘上下文
+        if (contentLength > maxBytes) {
+            throw ContentLimitExceededException(maxBytes, "Download response ($url)", contentLength)
+        }
+
         if (state.sink == null) {
             state.sink = FileSink(targetFile, sha1)
             state.resume = ResumeContext.of(response)
@@ -450,11 +468,19 @@ object Fetcher {
             state.resume = ResumeContext.of(response)
         }
 
+        //续传时已有分段也计入总大小上限
+        val initialBytes = if (resumeRequested) state.resume?.countUncompressed ?: 0L else 0L
+        if (initialBytes > maxBytes) {
+            state.resume = null
+            state.discardSink()
+            throw ContentLimitExceededException(maxBytes, "Partial download ($url)", initialBytes)
+        }
+
         var inputStream: InputStream? = null
         var bodyConsumed = false
         try {
             inputStream = connection.inputStream
-            transfer(state.sink!!, state.resume, inputStream, contentLength, contentEncoding, state::reportBytes)
+            transfer(state.sink!!, state.resume, inputStream, contentLength, contentEncoding, initialBytes, maxBytes, state::reportBytes)
             inputStream = null
             bodyConsumed = true
         } catch (e: Throwable) {
@@ -486,6 +512,8 @@ object Fetcher {
         rawInput: InputStream,
         contentLength: Long,
         contentEncoding: ContentEncoding,
+        initialBytes: Long,
+        maxBytes: Long,
         onBytes: (Long) -> Unit
     ) {
         contentEncoding.wrap(rawInput).use { input ->
@@ -495,6 +523,10 @@ object Fetcher {
                 if (Thread.currentThread().isInterrupted) throw InterruptedIOException("Cancelled")
                 val len = input.read(buffer)
                 if (len == -1) break
+                //累计大小（已有续传分段 + 本次已写 + 本块）不得超过上限，超限不落盘
+                if (len.toLong() > maxBytes - initialBytes - written) {
+                    throw ContentLimitExceededException(maxBytes, "Download response", initialBytes + written + len)
+                }
                 sink.write(buffer, 0, len)
                 resume?.addBytes(len.toLong())
                 written += len

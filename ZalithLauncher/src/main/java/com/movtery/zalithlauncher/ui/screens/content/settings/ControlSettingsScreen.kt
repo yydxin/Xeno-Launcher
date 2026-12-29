@@ -34,10 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -113,6 +110,7 @@ fun ControlSettingsScreen(
         Triple(key, mainScreenKey, false),
         Triple(NormalNavKey.Settings.Control, settingsScreenKey, false)
     ) { isVisible ->
+        val uiState = remember { ControlSettingsUiState() }
         AnimatedColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,18 +147,17 @@ fun ControlSettingsScreen(
                         }
                     )
 
-                    var operation by remember { mutableStateOf<PhysicalKeyOperation>(PhysicalKeyOperation.None) }
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Bottom,
-                        onClick = { operation = PhysicalKeyOperation.Bind }
+                        onClick = uiState::requestPhysicalKeyBind
                     ) {
                         PhysicalKeyImeTrigger(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(all = 16.dp),
-                            operation = operation,
-                            changeOperation = { operation = it },
+                            operation = uiState.physicalKeyOperation,
+                            changeOperation = uiState::onPhysicalKeyOperationChange,
                             eventViewModel = eventViewModel
                         )
                     }
@@ -175,7 +172,6 @@ fun ControlSettingsScreen(
                 ) {
                     val mouseSize = ControlSettings.mouseSize.state
 
-                    var arrowMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
@@ -185,12 +181,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = arrowPointerFile,
                         cursorShape = CursorShape.Arrow,
                         hotspot = ControlSettings.arrowMouseHotspot,
-                        mouseOperation = arrowMouseOperation,
-                        changeOperation = { arrowMouseOperation = it },
+                        mouseOperation = uiState.arrowMouseOperation,
+                        changeOperation = uiState::onArrowMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var linkMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -200,12 +195,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = linkPointerFile,
                         cursorShape = CursorShape.Hand,
                         hotspot = ControlSettings.linkMouseHotspot,
-                        mouseOperation = linkMouseOperation,
-                        changeOperation = { linkMouseOperation = it },
+                        mouseOperation = uiState.linkMouseOperation,
+                        changeOperation = uiState::onLinkMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var ibeamMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -215,12 +209,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = iBeamPointerFile,
                         cursorShape = CursorShape.IBeam,
                         hotspot = ControlSettings.iBeamMouseHotspot,
-                        mouseOperation = ibeamMouseOperation,
-                        changeOperation = { ibeamMouseOperation = it },
+                        mouseOperation = uiState.iBeamMouseOperation,
+                        changeOperation = uiState::onIBeamMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var crosshairMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -230,12 +223,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = crossHairPointerFile,
                         cursorShape = CursorShape.CrossHair,
                         hotspot = ControlSettings.crossHairMouseHotspot,
-                        mouseOperation = crosshairMouseOperation,
-                        changeOperation = { crosshairMouseOperation = it },
+                        mouseOperation = uiState.crossHairMouseOperation,
+                        changeOperation = uiState::onCrossHairMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var resizeNSMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -245,12 +237,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = resizeNSPointerFile,
                         cursorShape = CursorShape.ResizeNS,
                         hotspot = ControlSettings.resizeNSMouseHotspot,
-                        mouseOperation = resizeNSMouseOperation,
-                        changeOperation = { resizeNSMouseOperation = it },
+                        mouseOperation = uiState.resizeNSMouseOperation,
+                        changeOperation = uiState::onResizeNSMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var resizeEWMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -260,12 +251,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = resizeEWPointerFile,
                         cursorShape = CursorShape.ResizeEW,
                         hotspot = ControlSettings.resizeEWMouseHotspot,
-                        mouseOperation = resizeEWMouseOperation,
-                        changeOperation = { resizeEWMouseOperation = it },
+                        mouseOperation = uiState.resizeEWMouseOperation,
+                        changeOperation = uiState::onResizeEWMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var resizeAllMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -275,12 +265,11 @@ fun ControlSettingsScreen(
                         mousePointerFile = resizeAllPointerFile,
                         cursorShape = CursorShape.ResizeAll,
                         hotspot = ControlSettings.resizeAllMouseHotspot,
-                        mouseOperation = resizeAllMouseOperation,
-                        changeOperation = { resizeAllMouseOperation = it },
+                        mouseOperation = uiState.resizeAllMouseOperation,
+                        changeOperation = uiState::onResizeAllMouseOperationChange,
                         submitError = submitError
                     )
 
-                    var notAllowedMouseOperation by remember { mutableStateOf<MousePointerOperation>(MousePointerOperation.None) }
                     MousePointerCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -290,8 +279,8 @@ fun ControlSettingsScreen(
                         mousePointerFile = notAllowedPointerFile,
                         cursorShape = CursorShape.NotAllowed,
                         hotspot = ControlSettings.notAllowedMouseHotspot,
-                        mouseOperation = notAllowedMouseOperation,
-                        changeOperation = { notAllowedMouseOperation = it },
+                        mouseOperation = uiState.notAllowedMouseOperation,
+                        changeOperation = uiState::onNotAllowedMouseOperationChange,
                         submitError = submitError
                     )
 
@@ -538,11 +527,6 @@ fun ControlSettingsScreen(
     }
 }
 
-private sealed interface PhysicalKeyOperation {
-    data object None: PhysicalKeyOperation
-    data object Bind: PhysicalKeyOperation
-}
-
 @Composable
 private fun PhysicalKeyImeTrigger(
     modifier: Modifier = Modifier,
@@ -629,16 +613,6 @@ private fun PhysicalKeyImeTrigger(
             }
         }
     }
-}
-
-private sealed interface MousePointerOperation {
-    data object None: MousePointerOperation
-    /** 重置鼠标指针前的提醒 */
-    data object PreReset: MousePointerOperation
-    /** 重置鼠标指针 */
-    data object Reset: MousePointerOperation
-    /** 变更鼠标热点 */
-    data object Hotspot: MousePointerOperation
 }
 
 @Composable

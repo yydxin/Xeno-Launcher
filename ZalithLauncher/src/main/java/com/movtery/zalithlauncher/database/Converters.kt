@@ -25,7 +25,11 @@ class Converters {
     @TypeConverter
     fun fromSkinModelType(type: SkinModelType): String = type.name
 
+    /**
+     * 兼容旧版本或损坏数据：未知/空白值回退为 NONE，避免读取账号表时抛异常。
+     */
     @TypeConverter
     fun toSkinModelType(value: String): SkinModelType =
-        enumValueOf(value)
+        SkinModelType.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: SkinModelType.NONE
 }
